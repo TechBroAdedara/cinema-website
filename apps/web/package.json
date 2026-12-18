@@ -1,0 +1,29 @@
+{
+  "name": "@cinema/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 4001",
+    "build": "next build",
+    "start": "next start --port 4001",
+    "lint": "eslint app lib",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "echo \"no web tests yet\""
+  },
+  "dependencies": {
+    "@cinema/shared-types": "workspace:*",
+    "@cinema/ui": "workspace:*",
+    "@cinema/validation": "workspace:*",
+    "next": "^15.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^15.0.0",
+    "typescript": "^5.0.0"
+  }
+}

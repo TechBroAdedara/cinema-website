@@ -1,0 +1,678 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../packages/database/src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PermissionEffect {
+  GRANT
+  DENY
+}
+
+enum LocationStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum ScreenType {
+  STANDARD
+  IMAX
+  VIP
+  RECLINER
+  PRIVATE
+}
+
+enum ScreenStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum SeatCategory {
+  STANDARD
+  VIP
+  PREMIUM
+  COUPLE
+}
+
+enum SeatStatus {
+  ACTIVE
+  UNAVAILABLE
+  BLOCKED
+}
+
+enum ShowtimeStatus {
+  SCHEDULED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum ScreeningSeatState {
+  AVAILABLE
+  HELD
+  SOLD
+  BLOCKED
+}
+
+enum MovieStatus {
+  DRAFT
+  COMING_SOON
+  NOW_SHOWING
+  ARCHIVED
+}
+
+enum CmsPageStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum PromotionType {
+  PERCENTAGE
+  FIXED
+}
+
+enum PromotionStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  EXPIRED
+  ARCHIVED
+}
+
+enum CustomerEligibility {
+  ALL
+  REGISTERED
+  GUEST
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  PUSH
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+model User {
+  id                   String               @id @default(uuid()) @db.Uuid
+  email                String               @unique @db.VarChar(255)
+  phone                String?              @unique @db.VarChar(32)
+  passwordHash         String               @db.VarChar(255)
+  firstName            String               @db.VarChar(120)
+  lastName             String               @db.VarChar(120)
+  status               UserStatus           @default(ACTIVE)
+  emailVerifiedAt      DateTime?            @db.Timestamptz(6)
+  failedLoginAttempts  Int                  @default(0)
+  lockedUntil          DateTime?            @db.Timestamptz(6)
+  lastLoginAt          DateTime?            @db.Timestamptz(6)
+  createdAt            DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime             @updatedAt @db.Timestamptz(6)
+  deletedAt            DateTime?            @db.Timestamptz(6)
+  refreshTokens        RefreshToken[]
+  passwordResetTokens  PasswordResetToken[]
+  roles                UserRole[]           @relation("UserRoles")
+  grantedRoles         UserRole[]           @relation("UserRoleGranter")
+  locationAssignments  UserLocation[]       @relation("UserLocationAssignments")
+  assignedByMe         UserLocation[]       @relation("UserLocationAssigners")
+  permissionGrants     PermissionOverride[] @relation("PermissionOverrideUser")
+  permissionGrantsByMe PermissionOverride[] @relation("PermissionOverrideGranter")
+  createdLayouts       SeatLayoutVersion[]  @relation("LayoutCreator")
+  createdShowtimes     Showtime[]           @relation("ShowtimeCreator")
+  updatedSettings      SystemSetting[]      @relation("SettingUpdater")
+  customer             Customer?
+  auditLogs            AuditLog[]           @relation("AuditActor")
+  notifications        Notification[]
+
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model RefreshToken {
+  id            String         @id @default(uuid()) @db.Uuid
+  userId        String         @db.Uuid
+  tokenHash     String         @unique @db.VarChar(64)
+  expiresAt     DateTime       @db.Timestamptz(6)
+  revokedAt     DateTime?      @db.Timestamptz(6)
+  rotatedFromId String?        @db.Uuid
+  userAgent     String?        @db.VarChar(512)
+  ipAddress     String?        @db.VarChar(64)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rotatedFrom   RefreshToken?  @relation("RefreshTokenRotation", fields: [rotatedFromId], references: [id])
+  rotatedTo     RefreshToken[] @relation("RefreshTokenRotation")
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime  @db.Timestamptz(6)
+  usedAt    DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Role {
+  id                String           @id @default(uuid()) @db.Uuid
+  name              String           @unique @db.VarChar(64)
+  description       String?          @db.VarChar(500)
+  isSystem          Boolean          @default(true)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+  users             UserRole[]       @relation("RoleUsers")
+  assignedLocations UserLocation[]   @relation("UserLocationPrimaryRole")
+  permissions       RolePermission[] @relation("RolePermissions")
+}
+
+model Permission {
+  id          String               @id @default(uuid()) @db.Uuid
+  key         String               @unique @db.VarChar(96)
+  description String?              @db.VarChar(500)
+  createdAt   DateTime             @default(now()) @db.Timestamptz(6)
+  roles       RolePermission[]     @relation("PermissionRoles")
+  overrides   PermissionOverride[] @relation("PermissionOverridePermission")
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  createdAt    DateTime   @default(now()) @db.Timestamptz(6)
+  role         Role       @relation("RolePermissions", fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation("PermissionRoles", fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  roleId      String    @db.Uuid
+  locationId  String?   @db.Uuid
+  grantedById String?   @db.Uuid
+  grantedAt   DateTime  @default(now()) @db.Timestamptz(6)
+  user        User      @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role        Role      @relation("RoleUsers", fields: [roleId], references: [id], onDelete: Cascade)
+  location    Location? @relation("UserRoleLocation", fields: [locationId], references: [id], onDelete: Cascade)
+  grantedBy   User?     @relation("UserRoleGranter", fields: [grantedById], references: [id])
+
+  @@unique([userId, roleId, locationId])
+  @@index([locationId])
+}
+
+model UserLocation {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  locationId    String           @db.Uuid
+  primaryRoleId String           @db.Uuid
+  status        AssignmentStatus @default(ACTIVE)
+  assignedById  String?          @db.Uuid
+  assignedAt    DateTime         @default(now()) @db.Timestamptz(6)
+  user          User             @relation("UserLocationAssignments", fields: [userId], references: [id], onDelete: Cascade)
+  location      Location         @relation("UserLocationLocation", fields: [locationId], references: [id], onDelete: Cascade)
+  primaryRole   Role             @relation("UserLocationPrimaryRole", fields: [primaryRoleId], references: [id])
+  assignedBy    User?            @relation("UserLocationAssigners", fields: [assignedById], references: [id])
+
+  @@unique([userId, locationId])
+  @@index([locationId, status])
+}
+
+model PermissionOverride {
+  id           String           @id @default(uuid()) @db.Uuid
+  userId       String           @db.Uuid
+  permissionId String           @db.Uuid
+  locationId   String?          @db.Uuid
+  effect       PermissionEffect
+  reason       String?          @db.VarChar(500)
+  createdById  String?          @db.Uuid
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+  user         User             @relation("PermissionOverrideUser", fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission       @relation("PermissionOverridePermission", fields: [permissionId], references: [id], onDelete: Cascade)
+  location     Location?        @relation("PermissionOverrideLocation", fields: [locationId], references: [id], onDelete: Cascade)
+  createdBy    User?            @relation("PermissionOverrideGranter", fields: [createdById], references: [id])
+
+  @@unique([userId, permissionId, locationId])
+  @@index([userId, locationId])
+}
+
+model Customer {
+  id            String         @id @default(uuid()) @db.Uuid
+  userId        String?        @unique @db.Uuid
+  email         String         @db.VarChar(255)
+  phone         String?        @db.VarChar(32)
+  firstName     String         @db.VarChar(120)
+  lastName      String         @db.VarChar(120)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(6)
+  user          User?          @relation(fields: [userId], references: [id])
+  notifications Notification[]
+
+  @@index([email])
+}
+
+model Location {
+  id             String               @id @default(uuid()) @db.Uuid
+  name           String               @db.VarChar(160)
+  branchCode     String               @unique @db.VarChar(16)
+  description    String?              @db.VarChar(2000)
+  streetAddress  String               @db.VarChar(255)
+  city           String               @db.VarChar(120)
+  state          String               @db.VarChar(120)
+  country        String               @default("Nigeria") @db.VarChar(120)
+  postalCode     String?              @db.VarChar(20)
+  phone          String               @db.VarChar(32)
+  email          String               @db.VarChar(255)
+  timezone       String               @default("Africa/Lagos") @db.VarChar(64)
+  currency       String               @default("NGN") @db.VarChar(3)
+  operatingHours Json                 @default("{}")
+  latitude       Decimal?             @db.Decimal(10, 7)
+  longitude      Decimal?             @db.Decimal(10, 7)
+  status         LocationStatus       @default(ACTIVE)
+  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @db.Timestamptz(6)
+  deletedAt      DateTime?            @db.Timestamptz(6)
+  screens        Screen[]
+  userRoles      UserRole[]           @relation("UserRoleLocation")
+  userLocations  UserLocation[]       @relation("UserLocationLocation")
+  overrides      PermissionOverride[] @relation("PermissionOverrideLocation")
+  auditLogs      AuditLog[]           @relation("AuditLocation")
+  notifications       Notification[]
+  banners             Banner[]
+  promotionLocations  PromotionLocation[]
+  showtimes           Showtime[]
+  defaultPrices       DefaultPrice[]
+
+  @@index([status])
+  @@index([city, state])
+  @@index([deletedAt])
+}
+
+model Screen {
+  id                    String              @id @default(uuid()) @db.Uuid
+  locationId            String              @db.Uuid
+  name                  String              @db.VarChar(120)
+  number                Int
+  type                  ScreenType          @default(STANDARD)
+  description           String?             @db.VarChar(1000)
+  capacity              Int
+  status                ScreenStatus        @default(ACTIVE)
+  activeLayoutVersionId String?             @db.Uuid
+  createdAt             DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime            @updatedAt @db.Timestamptz(6)
+  deletedAt             DateTime?           @db.Timestamptz(6)
+  location              Location            @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  seats                 Seat[]
+  layoutVersions        SeatLayoutVersion[] @relation("ScreenLayoutVersions")
+  activeLayoutVersion   SeatLayoutVersion?  @relation("ScreenActiveLayout", fields: [activeLayoutVersionId], references: [id])
+  showtimes             Showtime[]
+
+  @@unique([locationId, name])
+  @@unique([locationId, number])
+  @@index([locationId, status])
+}
+
+model SeatLayoutVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  screenId    String   @db.Uuid
+  version     Int
+  rowsCount   Int
+  seatsCount  Int
+  layoutData  Json
+  isActive    Boolean  @default(false)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  screen      Screen   @relation("ScreenLayoutVersions", fields: [screenId], references: [id], onDelete: Cascade)
+  activeFor   Screen[] @relation("ScreenActiveLayout")
+  seats       Seat[]
+  showtimes   Showtime[]
+  screeningSeats ScreeningSeat[]
+  createdBy   User?    @relation("LayoutCreator", fields: [createdById], references: [id])
+
+  @@unique([screenId, version])
+  @@index([screenId, isActive])
+}
+
+model Seat {
+  id              String            @id @default(uuid()) @db.Uuid
+  screenId        String            @db.Uuid
+  layoutVersionId String            @db.Uuid
+  rowLabel        String            @db.VarChar(12)
+  seatNumber      String            @db.VarChar(12)
+  identifier      String            @db.VarChar(32)
+  category        SeatCategory      @default(STANDARD)
+  status          SeatStatus        @default(ACTIVE)
+  isWheelchair    Boolean           @default(false)
+  isBlocked       Boolean           @default(false)
+  positionX       Int?
+  positionY       Int?
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(6)
+  deletedAt       DateTime?         @db.Timestamptz(6)
+  screen          Screen            @relation(fields: [screenId], references: [id], onDelete: Cascade)
+  layoutVersion   SeatLayoutVersion @relation(fields: [layoutVersionId], references: [id], onDelete: Cascade)
+  screeningSeats  ScreeningSeat[]
+
+  @@unique([screenId, layoutVersionId, identifier])
+  @@index([screenId, layoutVersionId])
+  @@index([rowLabel])
+}
+
+model SystemSetting {
+  id             String   @id @default(uuid()) @db.Uuid
+  key            String   @unique @db.VarChar(120)
+  value          Json?
+  isSecret       Boolean  @default(false)
+  encryptedValue String?  @db.Text
+  updatedById    String?  @db.Uuid
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+  updatedBy      User?    @relation("SettingUpdater", fields: [updatedById], references: [id])
+}
+
+model Movie {
+  id                String      @id @default(uuid()) @db.Uuid
+  title             String      @db.VarChar(200)
+  slug              String      @unique @db.VarChar(220)
+  synopsis          String      @db.Text
+  posterUrl         String?     @db.VarChar(1000)
+  backdropUrl       String?     @db.VarChar(1000)
+  trailerUrl        String?     @db.VarChar(1000)
+  durationMinutes   Int
+  director          String?     @db.VarChar(160)
+  cast              Json        @default("[]")
+  releaseDate       DateTime?   @db.Date
+  ageClassification String?     @db.VarChar(20)
+  language          String      @default("EN") @db.VarChar(32)
+  status            MovieStatus @default(DRAFT)
+  isFeatured        Boolean     @default(false)
+  createdAt         DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime    @updatedAt @db.Timestamptz(6)
+  deletedAt         DateTime?   @db.Timestamptz(6)
+  genres            MovieGenre[]
+  promotions        PromotionMovie[]
+  showtimes         Showtime[]
+
+  @@index([status, deletedAt])
+  @@index([isFeatured, status])
+}
+
+model Genre {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       @unique @db.VarChar(80)
+  slug        String       @unique @db.VarChar(100)
+  description String?      @db.VarChar(500)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
+  movies      MovieGenre[]
+}
+
+model MovieGenre {
+  movieId   String   @db.Uuid
+  genreId   String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  genre     Genre    @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([movieId, genreId])
+}
+
+model Banner {
+  id              String    @id @default(uuid()) @db.Uuid
+  title           String    @db.VarChar(160)
+  desktopImageUrl String    @db.VarChar(1000)
+  mobileImageUrl  String?   @db.VarChar(1000)
+  linkUrl         String?   @db.VarChar(1000)
+  locationId      String?   @db.Uuid
+  startsAt        DateTime? @db.Timestamptz(6)
+  endsAt          DateTime? @db.Timestamptz(6)
+  isActive        Boolean   @default(false)
+  sortOrder       Int       @default(0)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+  location        Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([locationId, isActive])
+  @@index([startsAt, endsAt])
+}
+
+model CmsPage {
+  id             String         @id @default(uuid()) @db.Uuid
+  slug           String         @unique @db.VarChar(220)
+  title          String         @db.VarChar(200)
+  body           Json           @default("[]")
+  status         CmsPageStatus  @default(DRAFT)
+  seoTitle       String?        @db.VarChar(160)
+  seoDescription String?        @db.VarChar(300)
+  publishedAt    DateTime?      @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+  deletedAt      DateTime?      @db.Timestamptz(6)
+
+  @@index([status, deletedAt])
+}
+
+model Promotion {
+  id                   String                @id @default(uuid()) @db.Uuid
+  code                 String?               @unique @db.VarChar(32)
+  name                 String                @db.VarChar(160)
+  type                 PromotionType
+  value                Int
+  currency             String                @default("NGN") @db.VarChar(3)
+  startsAt             DateTime              @db.Timestamptz(6)
+  endsAt               DateTime              @db.Timestamptz(6)
+  usageLimit           Int?
+  usedCount            Int                   @default(0)
+  minimumAmountMinor   Int                   @default(0)
+  customerEligibility  CustomerEligibility   @default(ALL)
+  stackable            Boolean               @default(false)
+  priority             Int                   @default(0)
+  status               PromotionStatus       @default(DRAFT)
+  createdAt            DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(6)
+  deletedAt            DateTime?             @db.Timestamptz(6)
+  locations            PromotionLocation[]
+  movies               PromotionMovie[]
+  showtimes            PromotionShowtime[]
+
+  @@index([status, startsAt, endsAt])
+}
+
+model PromotionLocation {
+  promotionId String    @db.Uuid
+  locationId  String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  location    Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, locationId])
+}
+
+model PromotionMovie {
+  promotionId String    @db.Uuid
+  movieId     String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  movie       Movie     @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, movieId])
+}
+
+model PromotionShowtime {
+  promotionId String    @db.Uuid
+  showtimeId  String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  showtime    Showtime  @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, showtimeId])
+}
+
+model Showtime {
+  id                   String             @id @default(uuid()) @db.Uuid
+  movieId              String             @db.Uuid
+  locationId           String             @db.Uuid
+  screenId             String             @db.Uuid
+  layoutVersionId      String             @db.Uuid
+  startsAt             DateTime           @db.Timestamptz(6)
+  endsAt               DateTime           @db.Timestamptz(6)
+  bufferBeforeMinutes  Int                @default(15)
+  bufferAfterMinutes   Int                @default(15)
+  status               ShowtimeStatus     @default(SCHEDULED)
+  cancellationReason   String?            @db.Text
+  cancelledAt          DateTime?          @db.Timestamptz(6)
+  createdById          String?            @db.Uuid
+  createdAt            DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @db.Timestamptz(6)
+  movie                Movie              @relation(fields: [movieId], references: [id], onDelete: Restrict)
+  location             Location           @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  screen               Screen             @relation(fields: [screenId], references: [id], onDelete: Restrict)
+  layoutVersion        SeatLayoutVersion  @relation(fields: [layoutVersionId], references: [id], onDelete: Restrict)
+  createdBy            User?              @relation("ShowtimeCreator", fields: [createdById], references: [id])
+  prices               ShowtimePrice[]
+  screeningSeats       ScreeningSeat[]
+  promotions           PromotionShowtime[]
+
+  @@index([locationId, startsAt, status])
+  @@index([screenId, startsAt])
+}
+
+model ShowtimePrice {
+  id           String       @id @default(uuid()) @db.Uuid
+  showtimeId   String       @db.Uuid
+  seatCategory SeatCategory
+  amountMinor  Int
+  currency     String       @default("NGN") @db.VarChar(3)
+  isOverride   Boolean      @default(true)
+  createdAt    DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(6)
+  showtime     Showtime     @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+
+  @@unique([showtimeId, seatCategory])
+}
+
+model DefaultPrice {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @db.Uuid
+  seatCategory  SeatCategory
+  amountMinor   Int
+  currency      String       @default("NGN") @db.VarChar(3)
+  effectiveFrom DateTime     @default(now()) @db.Timestamptz(6)
+  effectiveTo   DateTime?    @db.Timestamptz(6)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(6)
+  location      Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([locationId, seatCategory, effectiveFrom])
+  @@index([locationId, seatCategory, effectiveFrom])
+}
+
+model ScreeningSeat {
+  id             String              @id @default(uuid()) @db.Uuid
+  showtimeId     String              @db.Uuid
+  seatId         String              @db.Uuid
+  layoutVersionId String             @db.Uuid
+  state          ScreeningSeatState  @default(AVAILABLE)
+  activeHoldId   String?             @db.Uuid
+  soldAt         DateTime?           @db.Timestamptz(6)
+  version        Int                 @default(1)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(6)
+  showtime       Showtime            @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  seat           Seat                @relation(fields: [seatId], references: [id], onDelete: Restrict)
+  layoutVersion  SeatLayoutVersion   @relation(fields: [layoutVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([showtimeId, seatId])
+  @@index([showtimeId, state])
+}
+
+model AuditLog {
+  id          String    @id @default(uuid()) @db.Uuid
+  actorUserId String?   @db.Uuid
+  action      String    @db.VarChar(120)
+  entityType  String    @db.VarChar(80)
+  entityId    String?   @db.VarChar(80)
+  locationId  String?   @db.Uuid
+  before      Json?
+  after       Json?
+  ipAddress   String?   @db.VarChar(64)
+  userAgent   String?   @db.VarChar(512)
+  requestId   String?   @db.VarChar(64)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  actor       User?     @relation("AuditActor", fields: [actorUserId], references: [id])
+  location    Location? @relation("AuditLocation", fields: [locationId], references: [id])
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+  @@index([locationId, createdAt])
+}
+
+model Notification {
+  id                String              @id @default(uuid()) @db.Uuid
+  userId            String?             @db.Uuid
+  customerId        String?             @db.Uuid
+  locationId        String?             @db.Uuid
+  email             String?             @db.VarChar(255)
+  phone             String?             @db.VarChar(32)
+  channel           NotificationChannel
+  type              String              @db.VarChar(80)
+  templateKey       String              @db.VarChar(120)
+  payload           Json
+  status            NotificationStatus  @default(PENDING)
+  providerMessageId String?             @db.VarChar(255)
+  sentAt            DateTime?           @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @db.Timestamptz(6)
+  user              User?               @relation(fields: [userId], references: [id])
+  customer          Customer?           @relation(fields: [customerId], references: [id])
+  location          Location?           @relation(fields: [locationId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([type])
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid()) @db.Uuid
+  aggregateType String       @db.VarChar(80)
+  aggregateId   String       @db.VarChar(80)
+  eventType     String       @db.VarChar(120)
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime?    @db.Timestamptz(6)
+  publishedAt   DateTime?    @db.Timestamptz(6)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@index([status, nextAttemptAt])
+  @@index([aggregateType, aggregateId])
+}

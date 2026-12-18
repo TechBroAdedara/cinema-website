@@ -1,0 +1,21 @@
+{
+  "name": "@cinema/shared-types",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src",
+    "test": "echo \"no shared type tests yet\""
+  },
+  "dependencies": {
+    "@cinema/validation": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "zod": "^3.0.0"
+  }
+}
