@@ -85,3 +85,15 @@ export class LocationsController {
     return this.locationsService.remove(id, user);
   }
 }
+
+@ApiTags('public-locations')
+@Controller('public/locations')
+export class PublicLocationsController {
+  constructor(private readonly locationsService: LocationsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'List active cinema locations' })
+  findAll() {
+    return this.locationsService.findPublicAll();
+  }
+}

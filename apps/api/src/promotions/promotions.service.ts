@@ -68,6 +68,34 @@ export class PromotionsService {
     });
   }
 
+  async findPublicActive(locationId?: string) {
+    const now = new Date();
+    return this.prisma.promotion.findMany({
+      where: {
+        deletedAt: null,
+        status: 'ACTIVE',
+        startsAt: { lte: now },
+        endsAt: { gte: now },
+        OR: [
+          { locations: { none: {} } },
+          ...(locationId ? [{ locations: { some: { locationId } } }] : []),
+        ],
+      },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        value: true,
+        currency: true,
+        startsAt: true,
+        endsAt: true,
+        minimumAmountMinor: true,
+        locations: { select: { locationId: true } },
+      },
+      orderBy: [{ priority: 'desc' }, { endsAt: 'asc' }],
+    });
+  }
+
   async findOne(id: string, principal: AuthenticatedUser) {
     const promotion = await this.prisma.promotion.findFirst({
       where: { id, deletedAt: null, ...this.scopeFilter(principal) },

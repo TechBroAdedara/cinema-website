@@ -102,6 +102,13 @@ export class PromotionsController {
 export class PublicPromotionsController {
   constructor(private readonly promotionsService: PromotionsService) {}
 
+  @Get('promotions')
+  @ApiOperation({ summary: 'List current promotions for the public website' })
+  @ApiQuery({ name: 'locationId', required: false })
+  findPublic(@Query('locationId') locationId?: string) {
+    return this.promotionsService.findPublicActive(locationId);
+  }
+
   @Post('promotions/validate')
   @HttpCode(200)
   @ApiOperation({ summary: 'Validate a promotion code server-side' })

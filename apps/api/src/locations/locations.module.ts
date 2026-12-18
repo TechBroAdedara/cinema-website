@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
-import { LocationsController } from './locations.controller';
+import { LocationsController, PublicLocationsController } from './locations.controller';
 import { LocationsService } from './locations.service';
 
 @Module({
   imports: [AuthModule],
-  controllers: [LocationsController],
+  controllers: [LocationsController, PublicLocationsController],
   providers: [LocationsService],
   exports: [LocationsService],
 })

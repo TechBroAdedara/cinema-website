@@ -32,6 +32,7 @@ const showtimeInclude = {
 
 const publicShowtimeInclude = {
   movie: { select: { id: true, title: true, slug: true, posterUrl: true, synopsis: true, status: true } },
+  location: { select: { id: true, name: true, city: true, currency: true, timezone: true } },
   screen: { select: { id: true, name: true, number: true, type: true } },
   prices: { orderBy: { seatCategory: 'asc' } },
   screeningSeats: { where: { state: 'AVAILABLE' }, select: { id: true } },

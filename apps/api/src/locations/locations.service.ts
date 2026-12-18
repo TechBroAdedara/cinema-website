@@ -42,6 +42,13 @@ export class LocationsService {
     });
   }
 
+  async findPublicAll() {
+    return this.prisma.location.findMany({
+      where: { status: 'ACTIVE', deletedAt: null },
+      orderBy: [{ state: 'asc' }, { city: 'asc' }, { name: 'asc' }],
+    });
+  }
+
   async findOne(id: string, principal: AuthenticatedUser) {
     const location = await this.prisma.location.findFirst({
       where: { id, deletedAt: null, ...this.scopeFilter(principal) },
