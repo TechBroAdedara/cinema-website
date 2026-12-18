@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { prisma } from '@cinema/database';
+import { Prisma, prisma } from '@cinema/database';
 
 const permissions = [
   'locations.create',
@@ -174,6 +174,168 @@ const defaultPriceAmounts = [
 
 const defaultPriceEffectiveFrom = new Date('2020-01-01T00:00:00.000Z');
 
+const seedGenres = [
+  { name: 'Action', slug: 'action' },
+  { name: 'Adventure', slug: 'adventure' },
+  { name: 'Animation', slug: 'animation' },
+  { name: 'Comedy', slug: 'comedy' },
+  { name: 'Drama', slug: 'drama' },
+  { name: 'Epic', slug: 'epic' },
+  { name: 'Fantasy', slug: 'fantasy' },
+  { name: 'Family', slug: 'family' },
+  { name: 'Science Fiction', slug: 'science-fiction' },
+] as const;
+
+const seedMovies = [
+  {
+    title: 'The Four: No One Fights Alone',
+    slug: 'the-four-no-one-fights-alone',
+    posterUrl: 'https://i0.wp.com/bluepicturesng.com/wp-content/uploads/2026/12/The-Four-poster.jpg?fit=800%2C972&ssl=1',
+    synopsis: 'Four women bound by friendship face a powerful, corrupt system when the son of one of them is wrongfully imprisoned.',
+    durationMinutes: 145,
+    director: 'Funke Akindele',
+    cast: ['Funke Akindele', 'Chioma Akpotha', 'Waje'],
+    releaseDate: new Date('2026-12-11T00:00:00.000Z'),
+    ageClassification: null,
+    language: 'English',
+    status: 'NOW_SHOWING',
+    isFeatured: true,
+    genreSlugs: ['drama'],
+  },
+  {
+    title: "The Secret Lives of Baba Segi's Wives",
+    slug: 'the-secret-lives-of-baba-segis-wives',
+    posterUrl: 'https://i0.wp.com/bluepicturesng.com/wp-content/uploads/2026/11/The-Secret-Lives-of-Baba-Segis-Wives_poster.webp?fit=470%2C700&ssl=1',
+    synopsis: 'A wealthy patriarch’s household is unsettled by the arrival of his educated fourth wife, whose inability to conceive begins to expose long-held family secrets.',
+    durationMinutes: 120,
+    director: 'Daniel Oriahi',
+    cast: ['Bimbo Ademoye', 'Bisola Aiyeola', 'Iyabo Ojo', 'Mercy Aigbe'],
+    releaseDate: new Date('2026-12-04T00:00:00.000Z'),
+    ageClassification: '12A',
+    language: 'English',
+    status: 'NOW_SHOWING',
+    isFeatured: false,
+    genreSlugs: ['drama'],
+  },
+  {
+    title: 'Bestie',
+    slug: 'bestie',
+    posterUrl: 'https://www.bellanaija.com/wp-content/uploads/2026/12/SaveClip.App_930591377_18656942122019535_3669276647318005071_n.jpg',
+    synopsis: 'A resilient single mother’s life is unsettled when the superstar who once abandoned her returns, testing the meaning of friendship, love and loyalty.',
+    durationMinutes: 120,
+    director: 'Toyin Abraham',
+    cast: ['Toyin Abraham', 'Pete Edochie', 'Sola Sobowale', 'Zubby Michael', 'Maurice Sam'],
+    releaseDate: new Date('2026-12-16T00:00:00.000Z'),
+    ageClassification: null,
+    language: 'English',
+    status: 'NOW_SHOWING',
+    isFeatured: false,
+    genreSlugs: ['drama'],
+  },
+  {
+    title: 'Avengers: Doomsday',
+    slug: 'avengers-doomsday',
+    posterUrl: 'https://lumiere-a.akamaihd.net/v1/images/g_movies_avengersdoomsday_final_poster_53e86aac.jpeg?region=0%2C0%2C1300%2C730',
+    synopsis: 'Heroes from across the Marvel universe unite to face Doctor Doom and a threat that could change everything.',
+    durationMinutes: 165,
+    director: 'Anthony Russo, Joe Russo',
+    cast: ['Anthony Mackie', 'Chris Hemsworth', 'Robert Downey Jr.', 'Pedro Pascal'],
+    releaseDate: new Date('2026-12-18T00:00:00.000Z'),
+    ageClassification: null,
+    language: 'English',
+    status: 'NOW_SHOWING',
+    isFeatured: true,
+    genreSlugs: ['action', 'adventure', 'science-fiction'],
+  },
+  {
+    title: 'Dune: Part Three',
+    slug: 'dune-part-three',
+    posterUrl: 'https://www.dunemovie.com/toolkit/media/official_art/DUNE3_VERT_STANDOFF_2764x4096_DOM.jpg',
+    synopsis: 'The third chapter of Denis Villeneuve’s Dune saga follows Paul Atreides as emperor, facing returning allies, new threats and the consequences of his rule.',
+    durationMinutes: 140,
+    director: 'Denis Villeneuve',
+    cast: ['Timothée Chalamet', 'Zendaya', 'Florence Pugh', 'Jason Momoa', 'Anya Taylor-Joy'],
+    releaseDate: new Date('2026-12-18T00:00:00.000Z'),
+    ageClassification: null,
+    language: 'English',
+    status: 'NOW_SHOWING',
+    isFeatured: true,
+    genreSlugs: ['adventure', 'science-fiction'],
+  },
+  {
+    title: 'The Angry Birds Movie 3',
+    slug: 'the-angry-birds-movie-3',
+    posterUrl: 'https://dx35vtwkllhj9.cloudfront.net/paramountpictures/the-angry-birds-movie-3/images/regions/us/tt.png',
+    synopsis: 'Red and Silver take on the chaos of parenthood while working together to save the world.',
+    durationMinutes: 90,
+    director: 'John Rice',
+    cast: ['Jason Sudeikis', 'Rachel Bloom', 'Josh Gad', 'Keke Palmer'],
+    releaseDate: new Date('2026-12-23T00:00:00.000Z'),
+    ageClassification: 'G',
+    language: 'English',
+    status: 'COMING_SOON',
+    isFeatured: false,
+    genreSlugs: ['animation', 'comedy', 'family'],
+  },
+  {
+    title: 'The Beekeeper 2',
+    slug: 'the-beekeeper-2',
+    posterUrl: 'https://images.fandango.com/ImageRenderer/820/0/redesign/static/img/default_poster.png/0/images/masterrepository/fandango/248219/BK2_KEY_Press_1Sht_2765x4096_825_F1.jpg',
+    synopsis: 'Adam Clay is pulled back into the fight when a rogue Beekeeper organisation sets its sights on controlling the government.',
+    durationMinutes: 117,
+    director: 'Timo Tjahjanto',
+    cast: ['Jason Statham', 'Jeremy Irons', 'Pom Klementieff', 'Adam Copeland', 'Jemma Redgrave'],
+    releaseDate: new Date('2027-01-15T00:00:00.000Z'),
+    ageClassification: 'R',
+    language: 'English',
+    status: 'COMING_SOON',
+    isFeatured: true,
+    genreSlugs: ['action'],
+  },
+  {
+    title: 'Children of Blood and Bone',
+    slug: 'children-of-blood-and-bone',
+    posterUrl: 'https://dx35vtwkllhj9.cloudfront.net/paramountpictures/children-of-blood-and-bone/images/regions/us/tt.png',
+    synopsis: 'Zélie and her allies fight to restore magic to Orïsha after a ruthless king orders the eradication of the maji.',
+    durationMinutes: 146,
+    director: 'Gina Prince-Bythewood',
+    cast: ['Thuso Mbedu', 'Damson Idris', 'Amandla Stenberg', 'Tosin Cole', 'Viola Davis', 'Idris Elba'],
+    releaseDate: new Date('2027-01-15T00:00:00.000Z'),
+    ageClassification: '12A',
+    language: 'English',
+    status: 'COMING_SOON',
+    isFeatured: true,
+    genreSlugs: ['adventure', 'fantasy'],
+  },
+] as const;
+
+const fictionalDemoSlugs = [
+  'midnight-on-the-mainland',
+  'the-last-lantern',
+  'tomorrows-tide',
+  'a-sunday-in-surulere',
+  'the-quiet-room',
+] as const;
+
+// E2E fixture times copied from live Genesis listings for 18 Dec 2026 (WAT).
+// They are deliberately mapped onto the seeded Heritage test branches; they do not claim to be Heritage's own published schedule.
+// Sources: https://pulzz.stream/cinemas/genesis-cinemas-festival-mall-festac-lagos-lagos-ng?date=2026-12-18
+//          https://pulzz.stream/cinemas/genesis-cinemas-ceddi-plaza-abuja-abuja-ng?date=2026-12-18
+const researchedGenesisShowtimeFixtures = [
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'the-four-no-one-fights-alone',
+    startsAt: new Date('2026-12-18T21:25:00+01:00'),
+    sourceCinema: 'Genesis Cinemas Festival Mall Festac Lagos',
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'avengers-doomsday',
+    startsAt: new Date('2026-12-18T23:15:00+01:00'),
+    sourceCinema: 'Genesis Cinemas Ceddi Plaza Abuja',
+  },
+] as const;
+
 const seedScreens = [
   {
     branchCode: 'LAGOS001',
@@ -219,6 +381,148 @@ function buildSeedSeats() {
   }
 
   return seats;
+}
+
+async function seedFilmCatalogue(): Promise<Map<string, { id: string; durationMinutes: number }>> {
+  const genreIds = new Map<string, string>();
+  for (const genre of seedGenres) {
+    const saved = await prisma.genre.upsert({
+      where: { slug: genre.slug },
+      update: { name: genre.name },
+      create: genre,
+    });
+    genreIds.set(genre.slug, saved.id);
+  }
+
+  const movieIds = new Map<string, { id: string; durationMinutes: number }>();
+  for (const movie of seedMovies) {
+    const data = {
+      title: movie.title,
+      slug: movie.slug,
+      synopsis: movie.synopsis,
+      posterUrl: movie.posterUrl,
+      backdropUrl: null,
+      trailerUrl: null,
+      durationMinutes: movie.durationMinutes,
+      director: movie.director,
+      cast: [...movie.cast] as Prisma.InputJsonValue,
+      releaseDate: movie.releaseDate,
+      ageClassification: movie.ageClassification,
+      language: movie.language,
+      status: movie.status,
+      isFeatured: movie.isFeatured,
+    };
+    const savedMovie = await prisma.movie.upsert({
+      where: { slug: movie.slug },
+      update: data,
+      create: data,
+    });
+    movieIds.set(movie.slug, { id: savedMovie.id, durationMinutes: savedMovie.durationMinutes });
+
+    for (const genreSlug of movie.genreSlugs) {
+      const genreId = genreIds.get(genreSlug);
+      if (!genreId) continue;
+      await prisma.movieGenre.upsert({
+        where: { movieId_genreId: { movieId: savedMovie.id, genreId } },
+        update: {},
+        create: { movieId: savedMovie.id, genreId },
+      });
+    }
+  }
+  return movieIds;
+}
+
+async function removeFictionalDemoCatalogue(): Promise<void> {
+  const oldMovies = await prisma.movie.findMany({
+    where: { slug: { in: [...fictionalDemoSlugs] } },
+    select: { id: true },
+  });
+  if (!oldMovies.length) return;
+
+  const ids = oldMovies.map((movie) => movie.id);
+  await prisma.showtime.deleteMany({ where: { movieId: { in: ids } } });
+  await prisma.movie.deleteMany({ where: { id: { in: ids } } });
+  console.info(`Removed ${oldMovies.length} fictional demo movies and their generated showtimes`);
+}
+
+async function seedResearchedGenesisShowtimes(
+  locationIds: Map<string, string>,
+  movieIds: Map<string, { id: string; durationMinutes: number }>,
+  createdById: string,
+): Promise<void> {
+  const now = new Date();
+  for (const fixture of researchedGenesisShowtimeFixtures) {
+    if (fixture.startsAt <= now) continue;
+    const locationId = locationIds.get(fixture.branchCode);
+    const movie = movieIds.get(fixture.movieSlug);
+    if (!locationId || !movie) continue;
+
+    const screen = await prisma.screen.findFirst({
+      where: { locationId, status: 'ACTIVE', deletedAt: null, activeLayoutVersionId: { not: null } },
+      select: { id: true, activeLayoutVersionId: true },
+    });
+    if (!screen?.activeLayoutVersionId) continue;
+
+    const existing = await prisma.showtime.findFirst({
+      where: { locationId, movieId: movie.id, startsAt: fixture.startsAt },
+      select: { id: true },
+    });
+    if (existing) continue;
+
+    const showtime = await prisma.showtime.create({
+      data: {
+        movieId: movie.id,
+        locationId,
+        screenId: screen.id,
+        layoutVersionId: screen.activeLayoutVersionId,
+        startsAt: fixture.startsAt,
+        endsAt: new Date(fixture.startsAt.getTime() + movie.durationMinutes * 60_000),
+        bufferBeforeMinutes: 15,
+        bufferAfterMinutes: 15,
+        status: 'SCHEDULED',
+        createdById,
+      },
+    });
+
+    const seats = await prisma.seat.findMany({
+      where: { screenId: screen.id, layoutVersionId: screen.activeLayoutVersionId, deletedAt: null },
+      select: { id: true, category: true, status: true, isBlocked: true },
+    });
+    await prisma.screeningSeat.createMany({
+      data: seats.map((seat) => ({
+        showtimeId: showtime.id,
+        seatId: seat.id,
+        layoutVersionId: screen.activeLayoutVersionId!,
+        state: seat.isBlocked || seat.status !== 'ACTIVE' ? 'BLOCKED' as const : 'AVAILABLE' as const,
+      })),
+      skipDuplicates: true,
+    });
+
+    for (const seatCategory of Array.from(new Set(seats.map((seat) => seat.category)))) {
+      const price = await prisma.defaultPrice.findFirst({
+        where: {
+          locationId,
+          seatCategory,
+          effectiveFrom: { lte: now },
+          OR: [{ effectiveTo: null }, { effectiveTo: { gt: now } }],
+        },
+        orderBy: { effectiveFrom: 'desc' },
+      });
+      if (!price) continue;
+      await prisma.showtimePrice.upsert({
+        where: { showtimeId_seatCategory: { showtimeId: showtime.id, seatCategory } },
+        update: { amountMinor: price.amountMinor, currency: price.currency, isOverride: false },
+        create: {
+          showtimeId: showtime.id,
+          seatCategory,
+          amountMinor: price.amountMinor,
+          currency: price.currency,
+          isOverride: false,
+        },
+      });
+    }
+    console.info(`Seeded researched ${fixture.movieSlug} fixture from ${fixture.sourceCinema}`);
+  }
 }
 
 async function main() {
@@ -407,6 +711,11 @@ async function main() {
       });
     }
   }
+
+  await removeFictionalDemoCatalogue();
+  const seededMovies = await seedFilmCatalogue();
+  console.info(`Seeded ${seededMovies.size} researched movies with release-month metadata`);
+  await seedResearchedGenesisShowtimes(locationIds, seededMovies, admin.id);
 
   const managerRole = await prisma.role.findUniqueOrThrow({ where: { name: 'LOCATION_MANAGER' } });
   const staffRole = await prisma.role.findUniqueOrThrow({ where: { name: 'LOCATION_STAFF' } });
