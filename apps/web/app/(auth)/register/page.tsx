@@ -28,7 +28,7 @@ export default function RegisterPage() {
           lastName: String(form.get('lastName') ?? ''),
         }),
       });
-      router.push('/auth/login');
+      router.push('/auth/login?registered=1');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to create account');
     } finally {

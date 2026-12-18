@@ -27,7 +27,8 @@ export default function LoginPage() {
           password: String(form.get('password') ?? ''),
         }),
       });
-      router.push('/admin');
+      const next = new URLSearchParams(window.location.search).get('next');
+      router.push(next?.startsWith('/') && !next.startsWith('//') ? next : '/account');
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to sign in');
@@ -39,8 +40,9 @@ export default function LoginPage() {
   return (
     <main className="auth-layout">
       <Card className="auth-card">
-        <h1>Staff sign in</h1>
-        <p className="site-nav">Use your Heritage Cinema account.</p>
+        <span className="eyebrow">Welcome back</span>
+        <h1>Sign in</h1>
+        <p className="site-nav">Sign in to see your account and tickets.</p>
         {error ? <div className="hc-alert hc-alert--error">{error}</div> : null}
         <form onSubmit={onSubmit}>
           <Field id="email" label="Email address" name="email" type="email" autoComplete="email" required />
@@ -51,6 +53,7 @@ export default function LoginPage() {
         </form>
         <div className="auth-links">
           <Link href="/auth/register">Create account</Link>
+          <Link href="/auth/forgot-password">Forgot password?</Link>
           <Link href="/">Back to site</Link>
         </div>
       </Card>
