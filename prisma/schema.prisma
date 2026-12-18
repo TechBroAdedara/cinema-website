@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client-js"
-  output   = "../packages/database/src/generated/client"
+  output   = "../packages/database/src/generated/client-phase6"
 }
 
 datasource db {
@@ -69,6 +69,21 @@ enum ScreeningSeatState {
   HELD
   SOLD
   BLOCKED
+}
+
+enum SeatHoldStatus {
+  ACTIVE
+  CONVERTED
+  EXPIRED
+  RELEASED
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+  FAILED
 }
 
 enum MovieStatus {
@@ -149,6 +164,8 @@ model User {
   createdShowtimes     Showtime[]           @relation("ShowtimeCreator")
   updatedSettings      SystemSetting[]      @relation("SettingUpdater")
   customer             Customer?
+  seatHolds            SeatHold[]
+  bookings             Booking[]
   auditLogs            AuditLog[]           @relation("AuditActor")
   notifications        Notification[]
 
@@ -279,41 +296,42 @@ model Customer {
   updatedAt     DateTime       @updatedAt @db.Timestamptz(6)
   user          User?          @relation(fields: [userId], references: [id])
   notifications Notification[]
+  bookings      Booking[]
 
   @@index([email])
 }
 
 model Location {
-  id             String               @id @default(uuid()) @db.Uuid
-  name           String               @db.VarChar(160)
-  branchCode     String               @unique @db.VarChar(16)
-  description    String?              @db.VarChar(2000)
-  streetAddress  String               @db.VarChar(255)
-  city           String               @db.VarChar(120)
-  state          String               @db.VarChar(120)
-  country        String               @default("Nigeria") @db.VarChar(120)
-  postalCode     String?              @db.VarChar(20)
-  phone          String               @db.VarChar(32)
-  email          String               @db.VarChar(255)
-  timezone       String               @default("Africa/Lagos") @db.VarChar(64)
-  currency       String               @default("NGN") @db.VarChar(3)
-  operatingHours Json                 @default("{}")
-  latitude       Decimal?             @db.Decimal(10, 7)
-  longitude      Decimal?             @db.Decimal(10, 7)
-  status         LocationStatus       @default(ACTIVE)
-  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime             @updatedAt @db.Timestamptz(6)
-  deletedAt      DateTime?            @db.Timestamptz(6)
-  screens        Screen[]
-  userRoles      UserRole[]           @relation("UserRoleLocation")
-  userLocations  UserLocation[]       @relation("UserLocationLocation")
-  overrides      PermissionOverride[] @relation("PermissionOverrideLocation")
-  auditLogs      AuditLog[]           @relation("AuditLocation")
-  notifications       Notification[]
-  banners             Banner[]
-  promotionLocations  PromotionLocation[]
-  showtimes           Showtime[]
-  defaultPrices       DefaultPrice[]
+  id                 String               @id @default(uuid()) @db.Uuid
+  name               String               @db.VarChar(160)
+  branchCode         String               @unique @db.VarChar(16)
+  description        String?              @db.VarChar(2000)
+  streetAddress      String               @db.VarChar(255)
+  city               String               @db.VarChar(120)
+  state              String               @db.VarChar(120)
+  country            String               @default("Nigeria") @db.VarChar(120)
+  postalCode         String?              @db.VarChar(20)
+  phone              String               @db.VarChar(32)
+  email              String               @db.VarChar(255)
+  timezone           String               @default("Africa/Lagos") @db.VarChar(64)
+  currency           String               @default("NGN") @db.VarChar(3)
+  operatingHours     Json                 @default("{}")
+  latitude           Decimal?             @db.Decimal(10, 7)
+  longitude          Decimal?             @db.Decimal(10, 7)
+  status             LocationStatus       @default(ACTIVE)
+  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
+  deletedAt          DateTime?            @db.Timestamptz(6)
+  screens            Screen[]
+  userRoles          UserRole[]           @relation("UserRoleLocation")
+  userLocations      UserLocation[]       @relation("UserLocationLocation")
+  overrides          PermissionOverride[] @relation("PermissionOverrideLocation")
+  auditLogs          AuditLog[]           @relation("AuditLocation")
+  notifications      Notification[]
+  banners            Banner[]
+  promotionLocations PromotionLocation[]
+  showtimes          Showtime[]
+  defaultPrices      DefaultPrice[]
 
   @@index([status])
   @@index([city, state])
@@ -345,21 +363,21 @@ model Screen {
 }
 
 model SeatLayoutVersion {
-  id          String   @id @default(uuid()) @db.Uuid
-  screenId    String   @db.Uuid
-  version     Int
-  rowsCount   Int
-  seatsCount  Int
-  layoutData  Json
-  isActive    Boolean  @default(false)
-  createdById String?  @db.Uuid
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
-  screen      Screen   @relation("ScreenLayoutVersions", fields: [screenId], references: [id], onDelete: Cascade)
-  activeFor   Screen[] @relation("ScreenActiveLayout")
-  seats       Seat[]
-  showtimes   Showtime[]
+  id             String          @id @default(uuid()) @db.Uuid
+  screenId       String          @db.Uuid
+  version        Int
+  rowsCount      Int
+  seatsCount     Int
+  layoutData     Json
+  isActive       Boolean         @default(false)
+  createdById    String?         @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  screen         Screen          @relation("ScreenLayoutVersions", fields: [screenId], references: [id], onDelete: Cascade)
+  activeFor      Screen[]        @relation("ScreenActiveLayout")
+  seats          Seat[]
+  showtimes      Showtime[]
   screeningSeats ScreeningSeat[]
-  createdBy   User?    @relation("LayoutCreator", fields: [createdById], references: [id])
+  createdBy      User?           @relation("LayoutCreator", fields: [createdById], references: [id])
 
   @@unique([screenId, version])
   @@index([screenId, isActive])
@@ -384,6 +402,7 @@ model Seat {
   screen          Screen            @relation(fields: [screenId], references: [id], onDelete: Cascade)
   layoutVersion   SeatLayoutVersion @relation(fields: [layoutVersionId], references: [id], onDelete: Cascade)
   screeningSeats  ScreeningSeat[]
+  bookingSeats    BookingSeat[]
 
   @@unique([screenId, layoutVersionId, identifier])
   @@index([screenId, layoutVersionId])
@@ -402,24 +421,24 @@ model SystemSetting {
 }
 
 model Movie {
-  id                String      @id @default(uuid()) @db.Uuid
-  title             String      @db.VarChar(200)
-  slug              String      @unique @db.VarChar(220)
-  synopsis          String      @db.Text
-  posterUrl         String?     @db.VarChar(1000)
-  backdropUrl       String?     @db.VarChar(1000)
-  trailerUrl        String?     @db.VarChar(1000)
+  id                String           @id @default(uuid()) @db.Uuid
+  title             String           @db.VarChar(200)
+  slug              String           @unique @db.VarChar(220)
+  synopsis          String           @db.Text
+  posterUrl         String?          @db.VarChar(1000)
+  backdropUrl       String?          @db.VarChar(1000)
+  trailerUrl        String?          @db.VarChar(1000)
   durationMinutes   Int
-  director          String?     @db.VarChar(160)
-  cast              Json        @default("[]")
-  releaseDate       DateTime?   @db.Date
-  ageClassification String?     @db.VarChar(20)
-  language          String      @default("EN") @db.VarChar(32)
-  status            MovieStatus @default(DRAFT)
-  isFeatured        Boolean     @default(false)
-  createdAt         DateTime    @default(now()) @db.Timestamptz(6)
-  updatedAt         DateTime    @updatedAt @db.Timestamptz(6)
-  deletedAt         DateTime?   @db.Timestamptz(6)
+  director          String?          @db.VarChar(160)
+  cast              Json             @default("[]")
+  releaseDate       DateTime?        @db.Date
+  ageClassification String?          @db.VarChar(20)
+  language          String           @default("EN") @db.VarChar(32)
+  status            MovieStatus      @default(DRAFT)
+  isFeatured        Boolean          @default(false)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+  deletedAt         DateTime?        @db.Timestamptz(6)
   genres            MovieGenre[]
   promotions        PromotionMovie[]
   showtimes         Showtime[]
@@ -468,43 +487,44 @@ model Banner {
 }
 
 model CmsPage {
-  id             String         @id @default(uuid()) @db.Uuid
-  slug           String         @unique @db.VarChar(220)
-  title          String         @db.VarChar(200)
-  body           Json           @default("[]")
-  status         CmsPageStatus  @default(DRAFT)
-  seoTitle       String?        @db.VarChar(160)
-  seoDescription String?        @db.VarChar(300)
-  publishedAt    DateTime?      @db.Timestamptz(6)
-  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
-  deletedAt      DateTime?      @db.Timestamptz(6)
+  id             String        @id @default(uuid()) @db.Uuid
+  slug           String        @unique @db.VarChar(220)
+  title          String        @db.VarChar(200)
+  body           Json          @default("[]")
+  status         CmsPageStatus @default(DRAFT)
+  seoTitle       String?       @db.VarChar(160)
+  seoDescription String?       @db.VarChar(300)
+  publishedAt    DateTime?     @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(6)
+  deletedAt      DateTime?     @db.Timestamptz(6)
 
   @@index([status, deletedAt])
 }
 
 model Promotion {
-  id                   String                @id @default(uuid()) @db.Uuid
-  code                 String?               @unique @db.VarChar(32)
-  name                 String                @db.VarChar(160)
-  type                 PromotionType
-  value                Int
-  currency             String                @default("NGN") @db.VarChar(3)
-  startsAt             DateTime              @db.Timestamptz(6)
-  endsAt               DateTime              @db.Timestamptz(6)
-  usageLimit           Int?
-  usedCount            Int                   @default(0)
-  minimumAmountMinor   Int                   @default(0)
-  customerEligibility  CustomerEligibility   @default(ALL)
-  stackable            Boolean               @default(false)
-  priority             Int                   @default(0)
-  status               PromotionStatus       @default(DRAFT)
-  createdAt            DateTime              @default(now()) @db.Timestamptz(6)
-  updatedAt            DateTime              @updatedAt @db.Timestamptz(6)
-  deletedAt            DateTime?             @db.Timestamptz(6)
-  locations            PromotionLocation[]
-  movies               PromotionMovie[]
-  showtimes            PromotionShowtime[]
+  id                  String              @id @default(uuid()) @db.Uuid
+  code                String?             @unique @db.VarChar(32)
+  name                String              @db.VarChar(160)
+  type                PromotionType
+  value               Int
+  currency            String              @default("NGN") @db.VarChar(3)
+  startsAt            DateTime            @db.Timestamptz(6)
+  endsAt              DateTime            @db.Timestamptz(6)
+  usageLimit          Int?
+  usedCount           Int                 @default(0)
+  minimumAmountMinor  Int                 @default(0)
+  customerEligibility CustomerEligibility @default(ALL)
+  stackable           Boolean             @default(false)
+  priority            Int                 @default(0)
+  status              PromotionStatus     @default(DRAFT)
+  createdAt           DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime            @updatedAt @db.Timestamptz(6)
+  deletedAt           DateTime?           @db.Timestamptz(6)
+  locations           PromotionLocation[]
+  movies              PromotionMovie[]
+  showtimes           PromotionShowtime[]
+  bookings            Booking[]
 
   @@index([status, startsAt, endsAt])
 }
@@ -540,29 +560,31 @@ model PromotionShowtime {
 }
 
 model Showtime {
-  id                   String             @id @default(uuid()) @db.Uuid
-  movieId              String             @db.Uuid
-  locationId           String             @db.Uuid
-  screenId             String             @db.Uuid
-  layoutVersionId      String             @db.Uuid
-  startsAt             DateTime           @db.Timestamptz(6)
-  endsAt               DateTime           @db.Timestamptz(6)
-  bufferBeforeMinutes  Int                @default(15)
-  bufferAfterMinutes   Int                @default(15)
-  status               ShowtimeStatus     @default(SCHEDULED)
-  cancellationReason   String?            @db.Text
-  cancelledAt          DateTime?          @db.Timestamptz(6)
-  createdById          String?            @db.Uuid
-  createdAt            DateTime           @default(now()) @db.Timestamptz(6)
-  updatedAt            DateTime           @updatedAt @db.Timestamptz(6)
-  movie                Movie              @relation(fields: [movieId], references: [id], onDelete: Restrict)
-  location             Location           @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  screen               Screen             @relation(fields: [screenId], references: [id], onDelete: Restrict)
-  layoutVersion        SeatLayoutVersion  @relation(fields: [layoutVersionId], references: [id], onDelete: Restrict)
-  createdBy            User?              @relation("ShowtimeCreator", fields: [createdById], references: [id])
-  prices               ShowtimePrice[]
-  screeningSeats       ScreeningSeat[]
-  promotions           PromotionShowtime[]
+  id                  String              @id @default(uuid()) @db.Uuid
+  movieId             String              @db.Uuid
+  locationId          String              @db.Uuid
+  screenId            String              @db.Uuid
+  layoutVersionId     String              @db.Uuid
+  startsAt            DateTime            @db.Timestamptz(6)
+  endsAt              DateTime            @db.Timestamptz(6)
+  bufferBeforeMinutes Int                 @default(15)
+  bufferAfterMinutes  Int                 @default(15)
+  status              ShowtimeStatus      @default(SCHEDULED)
+  cancellationReason  String?             @db.Text
+  cancelledAt         DateTime?           @db.Timestamptz(6)
+  createdById         String?             @db.Uuid
+  createdAt           DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime            @updatedAt @db.Timestamptz(6)
+  movie               Movie               @relation(fields: [movieId], references: [id], onDelete: Restrict)
+  location            Location            @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  screen              Screen              @relation(fields: [screenId], references: [id], onDelete: Restrict)
+  layoutVersion       SeatLayoutVersion   @relation(fields: [layoutVersionId], references: [id], onDelete: Restrict)
+  createdBy           User?               @relation("ShowtimeCreator", fields: [createdById], references: [id])
+  prices              ShowtimePrice[]
+  screeningSeats      ScreeningSeat[]
+  promotions          PromotionShowtime[]
+  holds               SeatHold[]
+  bookings            Booking[]
 
   @@index([locationId, startsAt, status])
   @@index([screenId, startsAt])
@@ -599,22 +621,99 @@ model DefaultPrice {
 }
 
 model ScreeningSeat {
-  id             String              @id @default(uuid()) @db.Uuid
-  showtimeId     String              @db.Uuid
-  seatId         String              @db.Uuid
+  id              String             @id @default(uuid()) @db.Uuid
+  showtimeId      String             @db.Uuid
+  seatId          String             @db.Uuid
   layoutVersionId String             @db.Uuid
-  state          ScreeningSeatState  @default(AVAILABLE)
-  activeHoldId   String?             @db.Uuid
-  soldAt         DateTime?           @db.Timestamptz(6)
-  version        Int                 @default(1)
-  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime            @updatedAt @db.Timestamptz(6)
-  showtime       Showtime            @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
-  seat           Seat                @relation(fields: [seatId], references: [id], onDelete: Restrict)
-  layoutVersion  SeatLayoutVersion   @relation(fields: [layoutVersionId], references: [id], onDelete: Restrict)
+  state           ScreeningSeatState @default(AVAILABLE)
+  activeHoldId    String?            @db.Uuid
+  soldAt          DateTime?          @db.Timestamptz(6)
+  version         Int                @default(1)
+  createdAt       DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(6)
+  showtime        Showtime           @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  seat            Seat               @relation(fields: [seatId], references: [id], onDelete: Restrict)
+  layoutVersion   SeatLayoutVersion  @relation(fields: [layoutVersionId], references: [id], onDelete: Restrict)
+  bookingSeats    BookingSeat[]
 
   @@unique([showtimeId, seatId])
   @@index([showtimeId, state])
+}
+
+model SeatHold {
+  id             String         @id @default(uuid()) @db.Uuid
+  showtimeId     String         @db.Uuid
+  ownerUserId    String?        @db.Uuid
+  guestTokenHash String?        @db.VarChar(64)
+  seatIds        String[]       @db.Uuid
+  status         SeatHoldStatus @default(ACTIVE)
+  expiresAt      DateTime       @db.Timestamptz(6)
+  renewedAt      DateTime?      @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+  showtime       Showtime       @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
+  owner          User?          @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  booking        Booking?
+
+  @@index([status, expiresAt])
+  @@index([showtimeId, status])
+  @@index([ownerUserId, status])
+}
+
+model Booking {
+  id                 String        @id @default(uuid()) @db.Uuid
+  reference          String        @unique @db.VarChar(24)
+  holdId             String        @unique @db.Uuid
+  showtimeId         String        @db.Uuid
+  userId             String?       @db.Uuid
+  customerId         String?       @db.Uuid
+  promotionId        String?       @db.Uuid
+  idempotencyKey     String        @unique @db.VarChar(120)
+  status             BookingStatus @default(PENDING_PAYMENT)
+  email              String        @db.VarChar(255)
+  firstName          String        @db.VarChar(120)
+  lastName           String        @db.VarChar(120)
+  phone              String?       @db.VarChar(32)
+  currency           String        @db.VarChar(3)
+  subtotalMinor      Int
+  discountMinor      Int           @default(0)
+  feeMinor           Int           @default(0)
+  taxMinor           Int           @default(0)
+  totalMinor         Int
+  expiresAt          DateTime      @db.Timestamptz(6)
+  cancelledAt        DateTime?     @db.Timestamptz(6)
+  cancellationReason String?       @db.VarChar(500)
+  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
+  hold               SeatHold      @relation(fields: [holdId], references: [id], onDelete: Restrict)
+  showtime           Showtime      @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
+  user               User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customer           Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  promotion          Promotion?    @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  seats              BookingSeat[]
+
+  @@index([showtimeId, status])
+  @@index([email, createdAt])
+  @@index([expiresAt, status])
+}
+
+model BookingSeat {
+  id              String        @id @default(uuid()) @db.Uuid
+  bookingId       String        @db.Uuid
+  screeningSeatId String        @db.Uuid
+  seatId          String        @db.Uuid
+  rowLabel        String        @db.VarChar(8)
+  seatNumber      String        @db.VarChar(8)
+  category        SeatCategory
+  unitAmountMinor Int
+  currency        String        @db.VarChar(3)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  booking         Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  screeningSeat   ScreeningSeat @relation(fields: [screeningSeatId], references: [id], onDelete: Restrict)
+  seat            Seat          @relation(fields: [seatId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@index([screeningSeatId])
 }
 
 model AuditLog {

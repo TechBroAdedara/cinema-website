@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { BannersModule } from './banners/banners.module';
+import { BookingsModule } from './bookings/bookings.module';
 import { CmsModule } from './cms/cms.module';
 import { DatabaseModule } from './database/database.module';
 import { MediaModule } from './media/media.module';
@@ -38,6 +39,7 @@ import { configuration, envFilePaths } from './config/configuration';
     MoviesModule,
     MediaModule,
     BannersModule,
+    BookingsModule,
     CmsModule,
     PromotionsModule,
   ],

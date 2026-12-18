@@ -48,10 +48,21 @@ export class JwtAuthGuard implements CanActivate {
     return true;
   }
 
-  private bearerToken(header: string | undefined): string | undefined {
+  protected bearerToken(header: string | undefined): string | undefined {
     if (!header?.startsWith('Bearer ')) {
       return undefined;
     }
     return header.slice(7).trim();
+  }
+}
+
+@Injectable()
+export class OptionalJwtAuthGuard extends JwtAuthGuard {
+  override async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<RequestWithContext>();
+    if (!request.cookies?.[ACCESS_COOKIE] && !this.bearerToken(request.headers.authorization)) {
+      return true;
+    }
+    return super.canActivate(context);
   }
 }
