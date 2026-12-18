@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "plugins": ["@nestjs/swagger"]
+  },
+  "sourceRoot": "src",
+  "entryFile": "main"
+}

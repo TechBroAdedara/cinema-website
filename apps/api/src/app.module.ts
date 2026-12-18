@@ -1,0 +1,45 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AdminModule } from './admin/admin.module';
+import { AuthModule } from './auth/auth.module';
+import { BannersModule } from './banners/banners.module';
+import { CmsModule } from './cms/cms.module';
+import { DatabaseModule } from './database/database.module';
+import { MediaModule } from './media/media.module';
+import { MoviesModule } from './movies/movies.module';
+import { HealthModule } from './health/health.module';
+import { LocationsModule } from './locations/locations.module';
+import { PromotionsModule } from './promotions/promotions.module';
+import { RedisModule } from './redis/redis.module';
+import { ScreensModule } from './screens/screens.module';
+import { SeatsModule } from './seats/seats.module';
+import { ShowtimesModule } from './showtimes/showtimes.module';
+import { UsersModule } from './users/users.module';
+import { configuration, envFilePaths } from './config/configuration';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      cache: true,
+      envFilePath: envFilePaths(),
+      load: [configuration],
+    }),
+    DatabaseModule,
+    RedisModule,
+    UsersModule,
+    AuthModule,
+    HealthModule,
+    LocationsModule,
+    ScreensModule,
+    SeatsModule,
+    ShowtimesModule,
+    AdminModule,
+    MoviesModule,
+    MediaModule,
+    BannersModule,
+    CmsModule,
+    PromotionsModule,
+  ],
+})
+export class AppModule {}
