@@ -333,22 +333,109 @@ const fictionalDemoSlugs = [
   'the-quiet-room',
 ] as const;
 
-// E2E fixture times copied from live Genesis listings for 18 Dec 2026 (WAT).
-// They are deliberately mapped onto the seeded Heritage test branches; they do not claim to be Heritage's own published schedule.
-// Sources: https://pulzz.stream/cinemas/genesis-cinemas-festival-mall-festac-lagos-lagos-ng?date=2026-12-18
-//          https://pulzz.stream/cinemas/genesis-cinemas-ceddi-plaza-abuja-abuja-ng?date=2026-12-18
-const researchedGenesisShowtimeFixtures = [
+// Formulated E2E schedules for Dec 20, 21, and 23 2026 (WAT).
+// These are made-up test schedules mapped to seeded Heritage branches, not published Heritage or Genesis showtimes.
+// Dec 23 sessions begin on The Angry Birds Movie 3's seeded release date.
+const formulatedShowtimeFixtures = [
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'the-secret-lives-of-baba-segis-wives',
+    startsAt: new Date('2026-12-20T10:00:00+01:00'),
+  },
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'bestie',
+    startsAt: new Date('2026-12-20T12:30:00+01:00'),
+  },
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'dune-part-three',
+    startsAt: new Date('2026-12-20T15:00:00+01:00'),
+  },
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'avengers-doomsday',
+    startsAt: new Date('2026-12-20T18:00:00+01:00'),
+  },
   {
     branchCode: 'LAGOS001',
     movieSlug: 'the-four-no-one-fights-alone',
-    startsAt: new Date('2026-12-18T21:25:00+01:00'),
-    sourceCinema: 'Genesis Cinemas Festival Mall Festac Lagos',
+    startsAt: new Date('2026-12-21T10:00:00+01:00'),
+  },
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'the-secret-lives-of-baba-segis-wives',
+    startsAt: new Date('2026-12-21T13:00:00+01:00'),
+  },
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'dune-part-three',
+    startsAt: new Date('2026-12-21T15:30:00+01:00'),
+  },
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'avengers-doomsday',
+    startsAt: new Date('2026-12-21T18:30:00+01:00'),
   },
   {
     branchCode: 'ABUJA001',
     movieSlug: 'avengers-doomsday',
-    startsAt: new Date('2026-12-18T23:15:00+01:00'),
-    sourceCinema: 'Genesis Cinemas Ceddi Plaza Abuja',
+    startsAt: new Date('2026-12-20T10:00:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'the-secret-lives-of-baba-segis-wives',
+    startsAt: new Date('2026-12-20T13:15:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'bestie',
+    startsAt: new Date('2026-12-20T15:45:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'the-four-no-one-fights-alone',
+    startsAt: new Date('2026-12-20T18:15:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'dune-part-three',
+    startsAt: new Date('2026-12-21T10:00:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'bestie',
+    startsAt: new Date('2026-12-21T12:50:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'the-four-no-one-fights-alone',
+    startsAt: new Date('2026-12-21T15:20:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'avengers-doomsday',
+    startsAt: new Date('2026-12-21T18:15:00+01:00'),
+  },
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'the-angry-birds-movie-3',
+    startsAt: new Date('2026-12-23T10:00:00+01:00'),
+  },
+  {
+    branchCode: 'LAGOS001',
+    movieSlug: 'the-angry-birds-movie-3',
+    startsAt: new Date('2026-12-23T12:00:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'the-angry-birds-movie-3',
+    startsAt: new Date('2026-12-23T10:00:00+01:00'),
+  },
+  {
+    branchCode: 'ABUJA001',
+    movieSlug: 'the-angry-birds-movie-3',
+    startsAt: new Date('2026-12-23T12:00:00+01:00'),
   },
 ] as const;
 
@@ -461,13 +548,13 @@ async function removeFictionalDemoCatalogue(): Promise<void> {
   console.info(`Removed ${oldMovies.length} fictional demo movies and their generated showtimes`);
 }
 
-async function seedResearchedGenesisShowtimes(
+async function seedFormulatedShowtimes(
   locationIds: Map<string, string>,
   movieIds: Map<string, { id: string; durationMinutes: number }>,
   createdById: string,
 ): Promise<void> {
   const now = new Date();
-  for (const fixture of researchedGenesisShowtimeFixtures) {
+  for (const fixture of formulatedShowtimeFixtures) {
     if (fixture.startsAt <= now) continue;
     const locationId = locationIds.get(fixture.branchCode);
     const movie = movieIds.get(fixture.movieSlug);
@@ -537,7 +624,7 @@ async function seedResearchedGenesisShowtimes(
         },
       });
     }
-    console.info(`Seeded researched ${fixture.movieSlug} fixture from ${fixture.sourceCinema}`);
+    console.info(`Seeded formulated ${fixture.movieSlug} E2E fixture at ${fixture.branchCode}`);
   }
 }
 
@@ -731,7 +818,7 @@ async function main() {
   await removeFictionalDemoCatalogue();
   const seededMovies = await seedFilmCatalogue();
   console.info(`Seeded ${seededMovies.size} researched movies with release-month metadata`);
-  await seedResearchedGenesisShowtimes(locationIds, seededMovies, admin.id);
+  await seedFormulatedShowtimes(locationIds, seededMovies, admin.id);
 
   const managerRole = await prisma.role.findUniqueOrThrow({ where: { name: 'LOCATION_MANAGER' } });
   const staffRole = await prisma.role.findUniqueOrThrow({ where: { name: 'LOCATION_STAFF' } });
