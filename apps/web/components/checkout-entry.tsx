@@ -2,42 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { apiRequest } from '@/lib/api';
+import { useCreateBooking, useHoldSeats } from '@/hooks/booking';
+import { useGetShowtimeSeats, useGetShowtimes } from '@/hooks/showtimes';
 import type { ShowtimeSummary } from '@/lib/types';
 import { useCinemaLocation } from './location-context';
-
-interface SeatMapResponse {
-  showtime: { id: string; startsAt: string; endsAt: string; status: string };
-  seats: Array<{
-    id: string;
-    state: 'AVAILABLE' | 'HELD' | 'SOLD' | 'BLOCKED';
-    seat: {
-      identifier: string;
-      rowLabel: string;
-      seatNumber: string;
-      category: string;
-      isWheelchair: boolean;
-    };
-  }>;
-}
-
-interface HoldResponse {
-  id: string;
-  expiresAt: string;
-  guestToken?: string;
-}
-
-interface BookingResponse {
-  reference: string;
-  status: string;
-  subtotalMinor: number;
-  discountMinor: number;
-  feeMinor: number;
-  taxMinor: number;
-  totalMinor: number;
-  currency: string;
-  expiresAt: string;
-}
 
 function money(amountMinor: number, currency: string) {
   return new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(amountMinor / 100);
@@ -45,33 +13,17 @@ function money(amountMinor: number, currency: string) {
 
 export function CheckoutEntry({ showtimeId }: { showtimeId: string }) {
   const { selectedLocation } = useCinemaLocation();
-  const [showtime, setShowtime] = useState<ShowtimeSummary | null>(null);
-  const [seatMap, setSeatMap] = useState<SeatMapResponse | null>(null);
+  const { showtimes, isLoading: isLoadingShowtimes, error: showtimesError } = useGetShowtimes(selectedLocation?.id);
+  const { seatMap, isLoading: isLoadingSeatMap, error: seatMapError } = useGetShowtimeSeats(showtimeId);
+  const { holdSeats: reserveSeatsRequest, hold, isPending: isHolding } = useHoldSeats(showtimeId);
+  const { createBooking: createBookingRequest, booking, isPending: isCreatingBooking } = useCreateBooking();
+  const showtime: ShowtimeSummary | null = showtimes.find((item) => item.id === showtimeId && item.availableSeats > 0) ?? null;
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
-  const [hold, setHold] = useState<HoldResponse | null>(null);
-  const [booking, setBooking] = useState<BookingResponse | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!selectedLocation) { setLoading(false); return; }
-    let active = true;
-    setLoading(true);
-    Promise.all([
-      apiRequest<ShowtimeSummary[]>(`/public/showtimes?locationId=${encodeURIComponent(selectedLocation.id)}`),
-      apiRequest<SeatMapResponse>(`/public/showtimes/${encodeURIComponent(showtimeId)}/seats`),
-    ])
-      .then(([items, map]) => {
-        if (!active) return;
-        setShowtime(items.find((item) => item.id === showtimeId && item.availableSeats > 0) ?? null);
-        setSeatMap(map);
-      })
-      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Screening could not be loaded.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [selectedLocation, showtimeId]);
+  const busy = isHolding || isCreatingBooking;
+  const loading = Boolean(selectedLocation) && (isLoadingShowtimes || isLoadingSeatMap);
+  const requestError = showtimesError ?? seatMapError;
 
   useEffect(() => {
     if (!hold || booking) return;
@@ -82,7 +34,7 @@ export function CheckoutEntry({ showtimeId }: { showtimeId: string }) {
   }, [hold, booking]);
 
   const rows = useMemo(() => {
-    const grouped = new Map<string, SeatMapResponse['seats']>();
+    const grouped = new Map<string, NonNullable<typeof seatMap>['seats']>();
     for (const seat of seatMap?.seats ?? []) grouped.set(seat.seat.rowLabel, [...(grouped.get(seat.seat.rowLabel) ?? []), seat]);
     return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
   }, [seatMap]);
@@ -98,43 +50,34 @@ export function CheckoutEntry({ showtimeId }: { showtimeId: string }) {
   }
 
   async function reserveSeats() {
-    setBusy(true); setError('');
+    setError('');
     try {
-      const reservation = await apiRequest<HoldResponse>(`/public/showtimes/${encodeURIComponent(showtimeId)}/seat-holds`, {
-        method: 'POST', body: JSON.stringify({ screeningSeatIds: selectedSeats }),
-      });
-      setHold(reservation);
+      await reserveSeatsRequest(selectedSeats);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Seats could not be reserved. Refresh and try again.'); }
-    finally { setBusy(false); }
   }
 
   async function placeBooking(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!hold) return;
     const form = new FormData(event.currentTarget);
-    setBusy(true); setError('');
+    setError('');
     const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     try {
-      const created = await apiRequest<BookingResponse>('/public/bookings', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify({
-          holdId: hold.id,
-          guestToken: hold.guestToken,
-          email: form.get('email'),
-          firstName: form.get('firstName'),
-          lastName: form.get('lastName'),
-          phone: form.get('phone') || undefined,
-          promotionCode: form.get('promotionCode') || undefined,
-        }),
+      await createBookingRequest({
+        idempotencyKey,
+        holdId: hold.id,
+        guestToken: hold.guestToken,
+        email: form.get('email'),
+        firstName: form.get('firstName'),
+        lastName: form.get('lastName'),
+        phone: form.get('phone') || undefined,
+        promotionCode: form.get('promotionCode') || undefined,
       });
-      setBooking(created);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Booking could not be created.'); }
-    finally { setBusy(false); }
   }
 
   if (loading) return <div className="empty-state">Loading the seat map…</div>;
-  if (!showtime || !seatMap) return <div className="empty-state"><strong>This screening is no longer available.</strong><p>{error || 'Choose another current showtime to continue.'}</p><Link href="/movies">Browse movies</Link></div>;
+  if (!showtime || !seatMap) return <div className="empty-state"><strong>This screening is no longer available.</strong><p>{error || (requestError instanceof Error ? requestError.message : 'Choose another current showtime to continue.')}</p><Link href="/movies">Browse movies</Link></div>;
 
   const startsAt = new Intl.DateTimeFormat('en-NG', { dateStyle: 'full', timeStyle: 'short', timeZone: showtime.location.timezone }).format(new Date(showtime.startsAt));
   if (booking) return <section className="booking-confirmation"><span className="eyebrow">Booking held</span><h2>Your seats are reserved.</h2><p>Reference <strong>{booking.reference}</strong></p><p>{showtime.movie.title} · {startsAt}</p><p>{booking.status === 'PENDING_PAYMENT' ? 'Payment checkout will be available in the next release.' : `Status: ${booking.status}`}</p><div className="booking-confirmation__total"><span>Total</span><strong>{money(booking.totalMinor, booking.currency)}</strong></div><Link className="hc-button hc-button--primary" href="/movies">Continue browsing</Link></section>;
