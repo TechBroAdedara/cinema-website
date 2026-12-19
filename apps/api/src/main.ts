@@ -16,6 +16,13 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
   const config = app.get(ConfigService);
 
+  app.enableCors({
+    origin: ['http://localhost:4001'],
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+  });
+
   await app.register(cookie as unknown as FastifyPluginAsync<FastifyCookieOptions>, {
     secret: config.getOrThrow<string>('auth.cookieSecret'),
   });
