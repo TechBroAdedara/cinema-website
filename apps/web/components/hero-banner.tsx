@@ -1,29 +1,199 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { apiRequest } from '@/lib/api';
-import type { BannerSummary } from '@/lib/types';
-import { useCinemaLocation } from './location-context';
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import type { MovieSummary } from "@/lib/types";
 
-export function HeroBanner() {
-  const { selectedLocation } = useCinemaLocation();
-  const [banner, setBanner] = useState<BannerSummary | null>(null);
-  useEffect(() => {
-    let active = true;
-    apiRequest<BannerSummary[]>(`/public/banners${selectedLocation ? `?locationId=${encodeURIComponent(selectedLocation.id)}` : ''}`)
-      .then((items) => { if (active) setBanner(items[0] ?? null); })
-      .catch(() => { if (active) setBanner(null); });
-    return () => { active = false; };
-  }, [selectedLocation]);
-  return <section className="hero-banner" style={banner ? { backgroundImage: `linear-gradient(90deg, rgba(8,9,12,.94), rgba(8,9,12,.54) 55%, rgba(8,9,12,.12)), url("${banner.desktopImageUrl}")` } : undefined}>
-    <div className="hc-container hero-banner__content">
-      <span className="eyebrow">The big screen feels like home</span>
-      <h1>{banner?.title ?? 'Your next great night starts here.'}</h1>
-      <p>Find a story worth sharing, choose your Heritage Cinema location, and settle in.</p>
-      <div className="hero-actions"><Link className="hc-button hc-button--primary" href={banner?.linkUrl ?? '/movies'}>Explore movies <span aria-hidden="true">↗</span></Link><Link className="text-link" href="/cinemas">Our locations</Link></div>
-    </div>
-    {banner?.mobileImageUrl ? <img className="hero-banner__mobile" src={banner.mobileImageUrl} alt="" /> : null}
-    <div className="hero-index">01 <span>/</span> 03</div>
-  </section>;
+interface HeroBannerProps {
+	movies: MovieSummary[];
+}
+
+export default function HeroBanner({ movies }: HeroBannerProps) {
+	const [activeIndex, setActiveIndex] = useState(0);
+
+	const movie = movies[activeIndex];
+
+	useEffect(() => {
+		if (movies.length <= 1) return;
+
+		const interval = setInterval(() => {
+			setActiveIndex((current) => (current + 1) % movies.length);
+		}, 7000);
+
+		return () => clearInterval(interval);
+	}, [movies.length]);
+
+	if (!movies.length) {
+		return (
+			<section
+				className="
+					items-center justify-center
+					flex
+					h-[85vh]
+					text-white
+					bg-neutral-950
+				"
+			>
+				<p>Discover what's coming to Heritage Cinema.</p>
+			</section>
+		);
+	}
+
+	return (
+		<section
+			className="
+				relative isolate items-end
+				flex overflow-hidden
+				h-[85vh] min-h-[550px] w-full
+				text-white
+				bg-neutral-950
+			"
+		>
+			{/* Background Image */}
+			<div
+				key={movie.id}
+				className="
+					absolute inset-0 -z-10 fade-in duration-1000
+					animate-in
+				"
+			>
+				<Image
+					src={movie.backdropUrl as string}
+					alt={movie.title}
+					fill
+					priority
+					sizes="100vw"
+					className="
+						object-cover object-center
+					"
+				/>
+			</div>
+
+			{/* Image overlays */}
+			<div
+				className="
+					absolute inset-0 -z-10
+					bg-gradient-to-r from-black/85 via-black/40 to-transparent
+				"
+			/>
+
+			<div
+				className="
+					absolute inset-0 -z-10
+					bg-gradient-to-t from-black/75 via-transparent to-black/10
+				"
+			/>
+
+			{/* Movie Information */}
+			<div
+				className="
+					w-full max-w-[1400px]
+					mx-auto px-6 pb-24
+					md:px-16
+					lg:px-24
+				"
+			>
+				<div
+					className="
+						max-w-2xl
+					"
+				>
+					<span
+						className="
+							uppercase
+							inline-block
+							mb-5
+							text-xs font-bold tracking-[0.25em] text-amber-400
+						"
+					>
+						Featured Movie
+					</span>
+
+					<h1
+						className="
+							mb-5
+							font-[family-name:var(--hc-font-display)] text-5xl font-semibold tracking-tight
+							md:text-7xl
+						"
+					>
+						{movie.title}
+					</h1>
+
+					<p
+						className="
+							max-w-xl
+							mb-8
+							text-sm leading-7 text-white/75
+							md:text-base
+						"
+					>
+						{movie.synopsis}
+					</p>
+
+					<div
+						className="
+							items-center gap-4
+							flex
+						"
+					>
+						<a
+							href={`/movies/${movie.slug}`}
+							className="
+								transition hover:bg-amber-300
+								px-7 py-3
+								font-semibold text-black
+								bg-amber-400
+								rounded-md
+							"
+						>
+							Explore Movie
+						</a>
+
+						<button
+							onClick={() =>
+								setActiveIndex((current) => (current + 1) % movies.length)
+							}
+							className="
+								transition hover:bg-white/10
+								px-7 py-3
+								font-semibold
+								rounded-md border border-white/40
+							"
+						>
+							Next Movie
+						</button>
+					</div>
+				</div>
+
+				{/* Slide Indicators */}
+				<div
+					className="
+						items-center gap-2
+						flex
+						mt-12
+					"
+				>
+					{movies.map((item, index) => (
+						<button
+							key={item.id}
+							onClick={() => setActiveIndex(index)}
+							aria-label={`Show ${item.title}`}
+							aria-current={activeIndex === index ? "true" : undefined}
+							className={`
+								duration-300
+								h-1
+								rounded-full
+								transition-all
+								${
+								activeIndex === index
+								? "w-12 bg-amber-400"
+								: "w-5 bg-white/40 hover:bg-white/70"
+								}
+							`}
+						/>
+					))}
+				</div>
+			</div>
+		</section>
+	);
 }

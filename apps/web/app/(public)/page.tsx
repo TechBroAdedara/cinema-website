@@ -1,31 +1,170 @@
-import Link from 'next/link';
-import { HeroBanner } from '@/components/hero-banner';
-import { MovieCard } from '@/components/movie-card';
-import { OfferStrip } from '@/components/offer-strip';
-import { apiRequest } from '@/lib/api';
-import type { MovieSummary } from '@/lib/types';
+"use client";
+import Link from "next/link";
+import HeroBanner from "@/components/hero-banner";
+import { MovieCard } from "@/components/movie-card";
+import { OfferStrip } from "@/components/offer-strip";
+import { useGetMovies } from "@/hooks/movies";
 
-async function getContent<T>(path: string): Promise<T[]> {
-  try { return await apiRequest<T[]>(path); } catch { return []; }
-}
+export default function HomePage() {
+	const { movies } = useGetMovies();
+	const nowShowing = movies.filter((movie) => movie.status === "NOW_SHOWING");
+	const comingSoon = movies.filter((movie) => movie.status === "COMING_SOON");
 
-export default async function HomePage() {
-  const movies = await getContent<MovieSummary>('/public/movies');
-  const nowShowing = movies.filter((movie) => movie.status === 'NOW_SHOWING');
-  const comingSoon = movies.filter((movie) => movie.status === 'COMING_SOON');
-  return <main>
-    <HeroBanner />
+	return (
+		<main
+			className="
+				flex flex-col
+			"
+		>
+			<section
+				className="
+					flex flex-col
+					h-[90vh]
+				"
+			>
+				<HeroBanner movies={movies} />
+			</section>
+			<section
+				className="
+					px-[20%]
+				"
+			>
+				<section>
+					<div
+						className="
+							items-end justify-between
+							flex
+							max-[760px]:items-start max-[760px]:gap-4
+							mb-8
+						"
+					>
+						<div>
+							<span
+								className="
+									uppercase
+									block
+									mb-2
+									text-[var(--hc-color-accent)] text-[0.72rem] font-[750] tracking-[0.18em]
+								"
+							>
+								On the screen now
+							</span>
+							<h2
+								className="
+									m-0
+									font-[family-name:var(--hc-font-display)] text-[clamp(2rem,4vw,3rem)] font-medium tracking-[-0.035em]
+								"
+							>
+								Now showing
+							</h2>
+						</div>
+						<Link
+							href="/now-showing"
+							className="
+								hover:text-[#fff0bb]
+								max-[760px]:pt-6
+								text-[var(--hc-color-accent-strong)] text-[0.92rem] font-semibold
+							"
+						>
+							See all films ↗
+						</Link>
+					</div>
+					{nowShowing.length ? (
+						<div
+							className="
+								gap-5
+								grid grid-cols-4
+								max-[760px]:grid-cols-2 max-[480px]:gap-[0.8rem]
+							"
+						>
+							{nowShowing.slice(0, 4).map((movie) => (
+								<MovieCard key={movie.id} movie={movie} />
+							))}
+						</div>
+					) : (
+						<div
+							className="
+								p-[1.6rem]
+								text-[var(--hc-color-muted)]
+								bg-[var(--hc-color-surface)]
+								rounded-[var(--hc-radius-md)] border border-[var(--hc-color-border)]
+							"
+						>
+							New screenings are on their way. Check back soon.
+						</div>
+					)}
+				</section>
 
-    <section className="hc-container section-block">
-      <div className="section-heading"><div><span className="eyebrow">On the screen now</span><h2>Now showing</h2></div><Link className="text-link" href="/now-showing">See all films ↗</Link></div>
-      {nowShowing.length ? <div className="movie-grid">{nowShowing.slice(0, 4).map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div> : <div className="empty-state">New screenings are on their way. Check back soon.</div>}
-    </section>
+				{/* Displays if there are special cinema offers */}
+				<OfferStrip />
 
-    <OfferStrip />
-
-    <section className="hc-container section-block section-block--last">
-      <div className="section-heading"><div><span className="eyebrow">Coming to Heritage</span><h2>Coming soon</h2></div><Link className="text-link" href="/coming-soon">See release dates ↗</Link></div>
-      {comingSoon.length ? <div className="movie-grid">{comingSoon.slice(0, 4).map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div> : <div className="empty-state">Upcoming releases will appear here.</div>}
-    </section>
-  </main>;
+				{/* Coming Soon Section */}
+				<section>
+					<div
+						className="
+							items-end justify-between
+							flex
+							max-[760px]:items-start max-[760px]:gap-4
+							mb-8
+						"
+					>
+						<div>
+							<span
+								className="
+									uppercase
+									block
+									mb-2
+									text-[var(--hc-color-accent)] text-[0.72rem] font-[750] tracking-[0.18em]
+								"
+							>
+								Coming to Heritage
+							</span>
+							<h2
+								className="
+									m-0
+									font-[family-name:var(--hc-font-display)] text-[clamp(2rem,4vw,3rem)] font-medium tracking-[-0.035em]
+								"
+							>
+								Coming soon
+							</h2>
+						</div>
+						<Link
+							href="/coming-soon"
+							className="
+								hover:text-[#fff0bb]
+								max-[760px]:pt-6
+								text-[var(--hc-color-accent-strong)] text-[0.92rem] font-semibold
+							"
+						>
+							See release dates ↗
+						</Link>
+					</div>
+					{comingSoon.length ? (
+						<div
+							className="
+								gap-5
+								grid grid-cols-4
+								max-[760px]:grid-cols-2 max-[480px]:gap-[0.8rem]
+							"
+						>
+							{comingSoon.slice(0, 4).map((movie) => (
+								<MovieCard key={movie.id} movie={movie} />
+							))}
+						</div>
+					) : (
+						<div
+							className="
+								p-[1.6rem]
+								text-[var(--hc-color-muted)]
+								bg-[var(--hc-color-surface)]
+								rounded-[var(--hc-radius-md)] border border-[var(--hc-color-border)]
+							"
+						>
+							Upcoming releases will appear here.
+						</div>
+					)}
+				</section>
+			</section>
+		</main>
+	);
 }
