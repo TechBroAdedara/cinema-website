@@ -1,4 +1,7 @@
 @import '@cinema/ui/styles.css';
+@import "tailwindcss";
+@source "../app";
+@source "../components";
 
 .site-header {
   align-items: center;
@@ -129,6 +132,24 @@
 .site-header .site-nav { align-items: center; gap: clamp(.5rem, 1vw, 1.1rem); justify-content: center; white-space: nowrap; }
 .site-header .site-nav a { color: #c1c2c8; font-size: .77rem; }
 .site-header .site-nav a:hover { color: var(--hc-color-accent-strong); }
+.site-header--overlay {
+  background: transparent;
+  border-bottom-color: transparent;
+  inset: 0 0 auto;
+  margin: 0;
+  max-width: none;
+  padding-inline: max(calc((100% - 1120px) / 2), 1rem);
+  position: fixed;
+  transition: background-color 180ms ease, border-color 180ms ease, backdrop-filter 180ms ease;
+  width: 100%;
+}
+.site-header--overlay.is-scrolled {
+  background: rgb(8 9 12 / 92%);
+  border-bottom-color: var(--hc-color-border);
+  backdrop-filter: blur(14px);
+}
+.mobile-menu__icon { display: grid; gap: 4px; width: 18px; }
+.mobile-menu__icon i { background: currentColor; border-radius: 2px; display: block; height: 2px; width: 100%; }
 .site-actions { align-items: center; display: flex; gap: .8rem; }
 .location-control { align-items: center; color: var(--hc-color-muted); display: flex; font-size: .67rem; gap: .4rem; }
 .location-control span { display: none; }
