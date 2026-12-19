@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CinemaLocation } from '@/lib/types';
+import { useGetLocations } from '@/hooks/locations';
 
 const STORAGE_KEY = 'heritage-cinema-location';
 const LocationContext = createContext<{
@@ -11,7 +12,8 @@ const LocationContext = createContext<{
   setSelectedLocationId: (id: string) => void;
 }>({ locations: [], selectedLocation: null, setSelectedLocationId: () => undefined });
 
-export function LocationProvider({ locations, children }: { locations: CinemaLocation[]; children: ReactNode }) {
+export function LocationProvider({ children }: { children: ReactNode }) {
+  const { locations } = useGetLocations();
   const [selectedId, setSelectedId] = useState('');
 
   useEffect(() => {
