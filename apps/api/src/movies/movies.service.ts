@@ -128,6 +128,14 @@ export class MoviesService {
     }
   }
 
+  async findFeatured() {
+    return this.prisma.movie.findMany({
+      where: { deletedAt: null, status: { in: [...publicStatuses] }, isFeatured: true },
+      include: movieInclude,
+      orderBy: [{ createdAt: 'desc' }],
+    });
+  }
+  
   async setStatus(id: string, input: SetMovieStatusInput) {
     await this.findOne(id);
     return this.prisma.movie.update({

@@ -28,4 +28,10 @@ export class PublicMoviesController {
   findGenres() {
     return this.genresService.findAll();
   }
+
+  @Get('movies/featured')
+  @ApiOperation({ summary: 'List featured movies' })
+  findFeaturedMovies() {
+    return this.moviesService.findFeatured();
+  }
 }
