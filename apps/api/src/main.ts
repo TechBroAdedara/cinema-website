@@ -13,14 +13,14 @@ import { ApiResponseInterceptor } from './common/api-response.interceptor';
 import type { RequestWithContext } from './common/request-context';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {rawBody: true});
   const config = app.get(ConfigService);
 
   app.enableCors({
-    origin: ['http://localhost:4001'],
+    origin: [config.getOrThrow<string>('app.url')],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'Idempotency-Key', 'X-Guest-Token'],
   });
 
   await app.register(cookie as unknown as FastifyPluginAsync<FastifyCookieOptions>, {

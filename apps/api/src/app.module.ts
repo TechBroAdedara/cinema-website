@@ -8,6 +8,7 @@ import { CmsModule } from './cms/cms.module';
 import { DatabaseModule } from './database/database.module';
 import { MediaModule } from './media/media.module';
 import { MoviesModule } from './movies/movies.module';
+import { PaymentsModule } from './payments/payments.module';
 import { HealthModule } from './health/health.module';
 import { LocationsModule } from './locations/locations.module';
 import { PromotionsModule } from './promotions/promotions.module';
@@ -17,6 +18,7 @@ import { SeatsModule } from './seats/seats.module';
 import { ShowtimesModule } from './showtimes/showtimes.module';
 import { UsersModule } from './users/users.module';
 import { configuration, envFilePaths } from './config/configuration';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -40,8 +42,10 @@ import { configuration, envFilePaths } from './config/configuration';
     MediaModule,
     BannersModule,
     BookingsModule,
+    PaymentsModule,
     CmsModule,
     PromotionsModule,
+    WebhooksModule,
   ],
 })
 export class AppModule {}

@@ -17,11 +17,14 @@ const envSchema = z.object({
   DEFAULT_TIMEZONE: z.string().min(1).default('Africa/Lagos'),
   PAYSTACK_SECRET_KEY: z.string().min(1),
   PAYSTACK_PUBLIC_KEY: z.string().min(1),
+  PAYSTACK_WEBHOOK_SECRET: z.string().min(1).optional(),
+  TICKET_QR_SECRET: z.string().min(1).optional(),
   FLUTTERWAVE_SECRET_KEY: z.string().min(1).optional(),
   CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
   EMAIL_PROVIDER_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().email().optional(),
   SMS_PROVIDER_API_KEY: z.string().min(1).optional(),
 });
 
@@ -63,6 +66,7 @@ export function configuration() {
     payments: {
       paystackSecret: env.PAYSTACK_SECRET_KEY,
       paystackPublic: env.PAYSTACK_PUBLIC_KEY,
+      paystackWebhookSecret: env.PAYSTACK_WEBHOOK_SECRET,
       flutterwaveSecret: env.FLUTTERWAVE_SECRET_KEY,
     },
     cms: {
@@ -70,9 +74,13 @@ export function configuration() {
       apiKey: env.CLOUDINARY_API_KEY,
       apiSecret: env.CLOUDINARY_API_SECRET,
     },
+    tickets: {
+      qrSecret: env.TICKET_QR_SECRET,
+    },
     notifications: {
       emailApiKey: env.EMAIL_PROVIDER_API_KEY,
       smsApiKey: env.SMS_PROVIDER_API_KEY,
+      emailFrom: env.EMAIL_FROM,
     },
   };
 }
