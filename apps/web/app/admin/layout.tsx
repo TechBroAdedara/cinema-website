@@ -1,29 +1,64 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { AdminProvider, useAdmin } from '@/components/admin-context';
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
+const NAV_ITEMS = [
+  { href: '/admin', label: 'Overview' },
+  { href: '/admin/bookings', label: 'Bookings' },
+  { href: '/admin/transactions', label: 'Transactions & Refunds' },
+  { href: '/admin/staff', label: 'Staff & Roles' },
+  { href: '/admin/reports', label: 'Reports' },
+  { href: '/admin/audit', label: 'Audit Log' },
+  { href: '/admin/settings', label: 'Settings' },
+  { href: '/admin/locations', label: 'Locations' },
+  { href: '/admin/screens', label: 'Rooms' },
+  { href: '/admin/movies', label: 'Movies' },
+  { href: '/admin/genres', label: 'Genres' },
+  { href: '/admin/showtimes', label: 'Showtimes' },
+  { href: '/admin/banners', label: 'Banners' },
+  { href: '/admin/cms', label: 'Content pages' },
+  { href: '/admin/promotions', label: 'Promotions' },
+];
+
+function AdminShellContent({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { principal, locations, locationId, setLocationId } = useAdmin();
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <Link className="site-brand" href="/">
-          HERITAGE
-        </Link>
+        <Link className="site-brand" href="/">HERITAGE</Link>
         <nav aria-label="Administration">
-          <Link href="/admin">Overview</Link>
-          <Link href="/admin/locations">Locations</Link>
-          <Link href="/admin/movies">Movies</Link>
-          <Link href="/admin/showtimes">Showtimes</Link>
-          <Link href="/admin/bookings">Bookings</Link>
-          <Link href="/admin/reports">Reports</Link>
+          {NAV_ITEMS.map((item) => (
+            <Link key={item.href} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}
+              className={pathname === item.href ? 'admin-nav-link--active' : undefined}>
+              {item.label}
+            </Link>
+          ))}
         </nav>
       </aside>
       <div className="admin-main">
         <header className="admin-topbar">
           <span>Heritage Cinema Administration</span>
-          <span className="hc-status hc-status--neutral">Foundation</span>
+          <div className="admin-topbar__controls">
+            <label className="admin-location-picker">
+              <span>Scope</span>
+              <select value={locationId} onChange={(e) => setLocationId(e.target.value)} aria-label="Location scope">
+                {principal?.isSuperAdmin && <option value="">All locations</option>}
+                {locations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name} ({loc.branchCode})</option>)}
+              </select>
+            </label>
+            {principal && <span className="hc-status hc-status--neutral">{principal.isSuperAdmin ? 'Super Admin' : principal.roles.join(', ')}</span>}
+          </div>
         </header>
         <main className="admin-content">{children}</main>
       </div>
     </div>
   );
+}
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return <AdminProvider><AdminShellContent>{children}</AdminShellContent></AdminProvider>;
 }
