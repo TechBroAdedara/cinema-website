@@ -32,7 +32,7 @@ export function ShowtimeList({
 		if (locationId) setSelectedLocationId(locationId);
 	}, [locationId, setSelectedLocationId]);
 
-	const availableShowtimes = showtimes.filter((item) => item.availableSeats > 0);
+	const availableShowtimes = showtimes.filter((item) => item.availableTickets > 0);
 
 	if (!activeLocation)
 		return (
@@ -112,13 +112,14 @@ export function ShowtimeList({
 					) : null}
 					<span>{showtime.screen.name}</span>
 					<small>
-						{showtime.availableSeats} seats · from{" "}
+						{showtime.availableTickets} tickets · from{" "}
 						{new Intl.NumberFormat("en-NG", {
 							style: "currency",
 							currency: showtime.location.currency,
 						}).format(
-							Math.min(...showtime.prices.map((price) => price.amountMinor)) /
-								100,
+							(showtime.prices.length
+								? (showtime.prices.find((price) => price.seatCategory === 'STANDARD')?.amountMinor ?? 0)
+								: 0) / 100,
 						)}
 					</small>
 					<span
@@ -126,7 +127,7 @@ export function ShowtimeList({
 							hc-button hc-button--primary
 						"
 					>
-						{movieId ? "Select time" : "Choose seats"}
+						{movieId ? "Select time" : "Book tickets"}
 					</span>
 				</Link>
 			))}

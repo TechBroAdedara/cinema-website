@@ -1,125 +1,107 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-import { useCreateBooking, useHoldSeats } from '@/hooks/booking';
-import { useGetShowtimeSeats, useGetShowtimes } from '@/hooks/showtimes';
-import type { ShowtimeSummary } from '@/lib/types';
+import { useEffect, useRef, useState } from 'react';
+import { useGetCurrentUser } from '@/hooks/auth';
+import { useGetShowtimes } from '@/hooks/showtimes';
+import { apiRequest } from '@/lib/api';
 import { useCinemaLocation } from './location-context';
 
-function money(amountMinor: number, currency: string) {
-  return new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(amountMinor / 100);
+interface Booking {
+  reference: string;
+  status: string;
+  quantity: number;
+  totalMinor: number;
+  currency: string;
 }
 
 export function CheckoutEntry({ showtimeId }: { showtimeId: string }) {
-  const { selectedLocation } = useCinemaLocation();
-  const { showtimes, isLoading: isLoadingShowtimes, error: showtimesError } = useGetShowtimes(selectedLocation?.id);
-  const { seatMap, isLoading: isLoadingSeatMap, error: seatMapError } = useGetShowtimeSeats(showtimeId);
-  const { holdSeats: reserveSeatsRequest, hold, isPending: isHolding } = useHoldSeats(showtimeId);
-  const { createBooking: createBookingRequest, booking, isPending: isCreatingBooking } = useCreateBooking();
-  const showtime: ShowtimeSummary | null = showtimes.find((item) => item.id === showtimeId && item.availableSeats > 0) ?? null;
-  const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
-  const [secondsLeft, setSecondsLeft] = useState(0);
+  const { showtimes, isLoading, error: showError } = useGetShowtimes();
+  const { selectedLocation, setSelectedLocationId } = useCinemaLocation();
+  const { user } = useGetCurrentUser();
+  const show = showtimes.find((item) => item.id === showtimeId);
+  const [email, setEmail] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [booking, setBooking] = useState<Booking | null>(null);
   const [error, setError] = useState('');
-  const busy = isHolding || isCreatingBooking;
-  const loading = Boolean(selectedLocation) && (isLoadingShowtimes || isLoadingSeatMap);
-  const requestError = showtimesError ?? seatMapError;
-
+  const [busy, setBusy] = useState(false);
+  const attempt = useRef<{ key: string; token: string } | null>(null);
   useEffect(() => {
-    if (!hold || booking) return;
-    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((new Date(hold.expiresAt).getTime() - Date.now()) / 1000)));
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [hold, booking]);
+    if (user?.email) setEmail(user.email);
+  }, [user?.email]);
+  const price = show?.prices.find((item) => item.seatCategory === 'STANDARD');
+  const money = (amount: number, currency: string) => new Intl.NumberFormat('en-NG', { style: 'currency', currency }).format(amount / 100);
 
-  const rows = useMemo(() => {
-    const grouped = new Map<string, NonNullable<typeof seatMap>['seats']>();
-    for (const seat of seatMap?.seats ?? []) grouped.set(seat.seat.rowLabel, [...(grouped.get(seat.seat.rowLabel) ?? []), seat]);
-    return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
-  }, [seatMap]);
-
-  const selectedTotal = useMemo(() => {
-    if (!showtime || !seatMap) return 0;
-    const prices = new Map(showtime.prices.map((price) => [price.seatCategory, price.amountMinor]));
-    return seatMap.seats.filter((seat) => selectedSeats.includes(seat.id)).reduce((sum, seat) => sum + (prices.get(seat.seat.category) ?? 0), 0);
-  }, [seatMap, selectedSeats, showtime]);
-
-  function toggleSeat(id: string) {
-    setSelectedSeats((current) => current.includes(id) ? current.filter((seatId) => seatId !== id) : current.length >= 10 ? current : [...current, id]);
-  }
-
-  async function reserveSeats() {
-    setError('');
-    try {
-      await reserveSeatsRequest(selectedSeats);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Seats could not be reserved. Refresh and try again.'); }
-  }
-
-  async function placeBooking(event: React.FormEvent<HTMLFormElement>) {
+  async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!hold) return;
     const form = new FormData(event.currentTarget);
+    setBusy(true);
     setError('');
-    const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (!attempt.current) attempt.current = { key: crypto.randomUUID(), token: crypto.randomUUID() + crypto.randomUUID() };
     try {
-      await createBookingRequest({
-        idempotencyKey,
-        holdId: hold.id,
-        guestToken: hold.guestToken,
-        email: form.get('email'),
-        firstName: form.get('firstName'),
-        lastName: form.get('lastName'),
-        phone: form.get('phone') || undefined,
-        promotionCode: form.get('promotionCode') || undefined,
+      const result = await apiRequest<Booking>('/public/admission-bookings', {
+        method: 'POST', headers: { 'Idempotency-Key': attempt.current.key },
+        body: JSON.stringify({ showtimeId, quantity, guestToken: attempt.current.token,
+          firstName: form.get('firstName'), lastName: form.get('lastName'), email: form.get('email'),
+          phone: form.get('phone') || undefined, promotionCode: form.get('promotionCode') || undefined }),
       });
+      sessionStorage.setItem(`booking:${result.reference}`, attempt.current.token);
+      setBooking(result);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Booking could not be created.'); }
+    finally { setBusy(false); }
   }
 
-  if (loading) return <div className="empty-state">Loading the seat map…</div>;
-  if (!showtime || !seatMap) return <div className="empty-state"><strong>This screening is no longer available.</strong><p>{error || (requestError instanceof Error ? requestError.message : 'Choose another current showtime to continue.')}</p><Link href="/movies">Browse movies</Link></div>;
+  async function pay() {
+    if (!booking) return;
+    setBusy(true);
+    setError('');
+    try {
+      const token = sessionStorage.getItem(`booking:${booking.reference}`);
+      const result = await apiRequest<{ checkoutUrl: string }>(`/public/bookings/${booking.reference}/payment`, {
+        method: 'POST', headers: token ? { 'X-Guest-Token': token } : {},
+      });
+      window.location.assign(result.checkoutUrl);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Payment could not be started.'); }
+    finally { setBusy(false); }
+  }
 
-  const startsAt = new Intl.DateTimeFormat('en-NG', { dateStyle: 'full', timeStyle: 'short', timeZone: showtime.location.timezone }).format(new Date(showtime.startsAt));
-  if (booking) return <section className="booking-confirmation"><span className="eyebrow">Booking held</span><h2>Your seats are reserved.</h2><p>Reference <strong>{booking.reference}</strong></p><p>{showtime.movie.title} · {startsAt}</p><p>{booking.status === 'PENDING_PAYMENT' ? 'Payment checkout will be available in the next release.' : `Status: ${booking.status}`}</p><div className="booking-confirmation__total"><span>Total</span><strong>{money(booking.totalMinor, booking.currency)}</strong></div><Link className="hc-button hc-button--primary" href="/movies">Continue browsing</Link></section>;
-
+  if (isLoading) return <div className="empty-state">Loading screening…</div>;
+  if (!show || !price || (!booking && show.availableTickets < 1)) return <div className="empty-state"><p>{showError instanceof Error ? showError.message : 'This screening is unavailable.'}</p><Link href="/movies">Browse movies</Link></div>;
+  if (selectedLocation && selectedLocation.id !== show.location.id) return <div className="empty-state">
+    <strong>Change your cinema before checkout</strong>
+    <p>This screening is at {show.location.name}.</p>
+    <button className="hc-button hc-button--primary" onClick={() => setSelectedLocationId(show.location.id)}>Switch to {show.location.name}</button>
+  </div>;
+  const startsAt = new Intl.DateTimeFormat('en-NG', { dateStyle: 'full', timeStyle: 'short', timeZone: show.location.timezone }).format(new Date(show.startsAt));
   return <div className="checkout-layout checkout-layout--booking">
-    <section className="checkout-summary">
-      <span className="eyebrow">Your screening</span><h2>{showtime.movie.title}</h2>
-      <p>{showtime.location.name} · {showtime.screen.name}</p><p>{startsAt}</p>
-      {hold ? <div className={`hold-clock${secondsLeft === 0 ? ' hold-clock--expired' : ''}`}>{secondsLeft > 0 ? `Seats held for ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}` : 'Your seat hold has expired. Refresh to choose seats again.'}</div> : null}
-      <Link className="text-link" href={`/movies/${showtime.movie.slug}`}>Change screening ↗</Link>
+    <section className="checkout-summary"><span className="eyebrow">Your screening</span><h2>{show.movie.title}</h2>
+      <p>{show.location.name} · {show.screen.name}</p><p>{startsAt}</p>
+      <p>General admission. Choose any available seat in the room.</p>
+      <Link className="text-link" href={`/movies/${show.movie.slug}`}>Change screening</Link>
     </section>
-
-    {!hold ? <section className="checkout-choice seat-picker">
-      <div className="seat-picker__heading"><div><span className="eyebrow">Choose your seats</span><h2>Pick up to 10 seats</h2></div><span>{selectedSeats.length} selected</span></div>
-      <div className="seat-legend"><span><i className="seat-dot seat-dot--available" />Available</span><span><i className="seat-dot seat-dot--selected" />Selected</span><span><i className="seat-dot seat-dot--unavailable" />Unavailable</span></div>
-      <div className="cinema-screen">SCREEN</div>
-      <div className="seat-map" aria-label="Screening seat map">
-        {rows.map(([rowLabel, rowSeats]) => <div className="seat-row" key={rowLabel}><span className="seat-row__label">{rowLabel}</span>{rowSeats.map((item) => {
-          const isSelected = selectedSeats.includes(item.id);
-          const available = item.state === 'AVAILABLE';
-          return <button
-            className={`seat-button${isSelected ? ' seat-button--selected' : ''}${available ? '' : ' seat-button--unavailable'}`}
-            key={item.id} type="button" disabled={!available}
-            aria-label={`${item.seat.rowLabel}${item.seat.seatNumber}, ${item.seat.category}, ${available ? (isSelected ? 'selected' : 'available') : item.state.toLowerCase()}`}
-            aria-pressed={isSelected} onClick={() => toggleSeat(item.id)}
-          >{item.seat.seatNumber}</button>;
-        })}</div>)}
-      </div>
-      <div className="seat-picker__footer"><div><span>Selected seats</span><strong>{money(selectedTotal, showtime.location.currency)}</strong></div><button className="hc-button hc-button--primary" type="button" disabled={!selectedSeats.length || busy} onClick={() => void reserveSeats()}>{busy ? 'Holding seats…' : 'Hold seats & continue'}</button></div>
-      {error ? <p className="inline-error">{error}</p> : null}
-    </section> : <section className="checkout-choice booking-details">
-      <span className="eyebrow">Your details</span><h2>Where should we send your booking?</h2>
-      <p>Your selected seats are held while you complete the booking.</p>
-      <div className="booking-seat-summary">{seatMap.seats.filter((seat) => hold && selectedSeats.includes(seat.id)).map((seat) => `${seat.seat.rowLabel}${seat.seat.seatNumber}`).join(' · ') || `${selectedSeats.length} seat${selectedSeats.length === 1 ? '' : 's'} selected`} · {money(selectedTotal, showtime.location.currency)}</div>
-      <form className="guest-form" onSubmit={(event) => void placeBooking(event)}>
-        <div className="booking-name-fields"><label className="hc-field"><span>First name</span><input name="firstName" autoComplete="given-name" required /></label><label className="hc-field"><span>Last name</span><input name="lastName" autoComplete="family-name" required /></label></div>
-        <label className="hc-field"><span>Email address</span><input name="email" type="email" autoComplete="email" required /></label>
-        <label className="hc-field"><span>Phone number <small>(optional)</small></span><input name="phone" type="tel" autoComplete="tel" /></label>
-        <label className="hc-field"><span>Promotion code <small>(optional)</small></span><input name="promotionCode" autoComplete="off" /></label>
-        <button className="hc-button hc-button--primary" type="submit" disabled={busy || secondsLeft === 0}>{busy ? 'Creating booking…' : 'Create booking'}</button>
-      </form>
-      {error ? <p className="inline-error">{error}</p> : null}
-    </section>}
+    <section className="checkout-choice booking-details">
+      {booking ? <><h2>Complete payment</h2><p>Booking {booking.reference}</p>
+        <p>{booking.quantity} ticket(s) · {money(booking.totalMinor, booking.currency)}</p>
+        <button className="hc-button hc-button--primary" disabled={busy} onClick={() => void pay()}>Continue to payment</button>
+      </> : <><span className="eyebrow">General admission</span><h2>Choose your tickets</h2>
+        <form className="guest-form" onSubmit={(event) => void create(event)}>
+          <label className="hc-field"><span>Number of tickets</span>
+            <select value={quantity} onChange={(e) => { setQuantity(Number(e.target.value)); attempt.current = null; }}>
+              {Array.from({ length: Math.min(10, show.availableTickets) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+            </select>
+          </label>
+          <p>{money(price.amountMinor * quantity, price.currency)} before any fees or discounts.</p>
+          <div className="booking-name-fields">
+            <label className="hc-field"><span>First name</span><input name="firstName" required autoComplete="given-name" /></label>
+            <label className="hc-field"><span>Last name</span><input name="lastName" required autoComplete="family-name" /></label>
+          </div>
+          <label className="hc-field"><span>Email address</span><input name="email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+          <label className="hc-field"><span>Phone number (optional)</span><input name="phone" type="tel" autoComplete="tel" /></label>
+          <label className="hc-field"><span>Promotion code (optional)</span><input name="promotionCode" /></label>
+          <button className="hc-button hc-button--primary" disabled={busy}>{busy ? 'Creating booking…' : 'Create booking'}</button>
+        </form>
+      </>}
+      {error && <p className="inline-error">{error}</p>}
+    </section>
   </div>;
 }
