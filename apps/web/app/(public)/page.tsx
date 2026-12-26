@@ -1,12 +1,16 @@
 "use client";
 import Link from "next/link";
 import HeroBanner from "@/components/hero-banner";
+import { useCinemaLocation } from "@/components/location-context";
 import { MovieCard } from "@/components/movie-card";
 import { OfferStrip } from "@/components/offer-strip";
+import { useGetBanners } from "@/hooks/banners";
 import { useGetMovies } from "@/hooks/movies";
 
 export default function HomePage() {
-	const { movies } = useGetMovies();
+	const { selectedLocation } = useCinemaLocation();
+	const { banners } = useGetBanners(selectedLocation?.id);
+	const { movies, isLoading } = useGetMovies();
 	const nowShowing = movies.filter((movie) => movie.status === "NOW_SHOWING");
 	const comingSoon = movies.filter((movie) => movie.status === "COMING_SOON");
 
@@ -22,11 +26,14 @@ export default function HomePage() {
 					h-[90vh]
 				"
 			>
-				<HeroBanner movies={movies} />
+				<HeroBanner movies={movies} banners={banners} />
 			</section>
 			<section
 				className="
-					px-[20%]
+					gap-12
+					flex flex-col
+					w-[80vw]
+					m-auto py-2
 				"
 			>
 				<section>
@@ -43,8 +50,7 @@ export default function HomePage() {
 								className="
 									uppercase
 									block
-									mb-2
-									text-[var(--hc-color-accent)] text-[0.72rem] font-[750] tracking-[0.18em]
+									text-(--hc-color-accent) text-[0.72rem] font-[750] tracking-[0.18em]
 								"
 							>
 								On the screen now
@@ -52,7 +58,7 @@ export default function HomePage() {
 							<h2
 								className="
 									m-0
-									font-[family-name:var(--hc-font-display)] text-[clamp(2rem,4vw,3rem)] font-medium tracking-[-0.035em]
+									font-(family-name:--hc-font-display) text-[clamp(2rem,4vw,3rem)] font-medium tracking-[-0.035em]
 								"
 							>
 								Now showing
@@ -63,13 +69,21 @@ export default function HomePage() {
 							className="
 								hover:text-[#fff0bb]
 								max-[760px]:pt-6
-								text-[var(--hc-color-accent-strong)] text-[0.92rem] font-semibold
+								text-(--hc-color-accent-strong) text-[0.92rem] font-semibold
 							"
 						>
 							See all films ↗
 						</Link>
 					</div>
-					{nowShowing.length ? (
+					{isLoading ? (
+						<div
+							className="
+								empty-state
+							"
+						>
+							Loading films…
+						</div>
+					) : nowShowing.length ? (
 						<div
 							className="
 								gap-5
@@ -85,9 +99,9 @@ export default function HomePage() {
 						<div
 							className="
 								p-[1.6rem]
-								text-[var(--hc-color-muted)]
-								bg-[var(--hc-color-surface)]
-								rounded-[var(--hc-radius-md)] border border-[var(--hc-color-border)]
+								text-(--hc-color-muted)
+								bg-(--hc-color-surface)
+								rounded-(--hc-radius-md) border border-(--hc-color-border)
 							"
 						>
 							New screenings are on their way. Check back soon.
@@ -114,7 +128,7 @@ export default function HomePage() {
 									uppercase
 									block
 									mb-2
-									text-[var(--hc-color-accent)] text-[0.72rem] font-[750] tracking-[0.18em]
+									text-(--hc-color-accent) text-[0.72rem] font-[750] tracking-[0.18em]
 								"
 							>
 								Coming to Heritage
@@ -122,7 +136,7 @@ export default function HomePage() {
 							<h2
 								className="
 									m-0
-									font-[family-name:var(--hc-font-display)] text-[clamp(2rem,4vw,3rem)] font-medium tracking-[-0.035em]
+									font-(family-name:--hc-font-display) text-[clamp(2rem,4vw,3rem)] font-medium tracking-[-0.035em]
 								"
 							>
 								Coming soon
@@ -133,13 +147,21 @@ export default function HomePage() {
 							className="
 								hover:text-[#fff0bb]
 								max-[760px]:pt-6
-								text-[var(--hc-color-accent-strong)] text-[0.92rem] font-semibold
+								text-(--hc-color-accent-strong) text-[0.92rem] font-semibold
 							"
 						>
 							See release dates ↗
 						</Link>
 					</div>
-					{comingSoon.length ? (
+					{isLoading ? (
+						<div
+							className="
+								empty-state
+							"
+						>
+							Loading upcoming releases…
+						</div>
+					) : comingSoon.length ? (
 						<div
 							className="
 								gap-5
@@ -155,9 +177,9 @@ export default function HomePage() {
 						<div
 							className="
 								p-[1.6rem]
-								text-[var(--hc-color-muted)]
-								bg-[var(--hc-color-surface)]
-								rounded-[var(--hc-radius-md)] border border-[var(--hc-color-border)]
+								text-(--hc-color-muted)
+								bg-(--hc-color-surface)
+								rounded-(--hc-radius-md) border border-(--hc-color-border)
 							"
 						>
 							Upcoming releases will appear here.

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useGetCurrentUser } from "@/hooks/auth";
 import { useCinemaLocation } from "./location-context";
 
 const links = [
@@ -10,10 +11,10 @@ const links = [
 	{ href: "/movies", label: "Movies" },
 	{ href: "/now-showing", label: "Now Showing" },
 	{ href: "/coming-soon", label: "Coming Soon" },
-	{ href: "/cinemas", label: "Locations" },
+	{ href: "/cinemas", label: "Cinemas" },
 	{ href: "/offers", label: "Offers" },
-	// { href: "/about", label: "About" },
-	// { href: "/contact", label: "Contact" },
+	{ href: "/about", label: "About" },
+	{ href: "/contact", label: "Contact" },
 ];
 
 export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
@@ -23,6 +24,10 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 	const router = useRouter();
 	const { locations, selectedLocation, setSelectedLocationId } =
 		useCinemaLocation();
+	const { user } = useGetCurrentUser();
+	const accountName = user
+		? `${user.firstName} ${user.lastName}`.trim() || user.email
+		: "Account";
 	function chooseLocation(id: string) {
 		setSelectedLocationId(id);
 		if (pathname.startsWith("/cinemas/")) {
@@ -95,14 +100,14 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 						))}
 					</select>
 				</label>
-				{/* <Link
+				<Link
 					href="/account"
 					className="
 						account-link
 					"
 				>
-					Account
-				</Link> */}
+					{accountName}
+				</Link>
 				<Link
 					href="/movies"
 					className="
@@ -142,7 +147,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 							{link.label}
 						</Link>
 					))}
-					<Link href="/account">Account / tickets</Link>
+					<Link href="/account">{user ? accountName : "Account / tickets"}</Link>
 					<Link href="/movies">Book tickets</Link>
 				</nav>
 			</details>
