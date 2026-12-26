@@ -1,0 +1,157 @@
+x-cinema-dev-build: &cinema-dev-build
+  context: .
+  dockerfile: docker/Dockerfile
+  args:
+    NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+
+services:
+  api:
+    build: *cinema-dev-build
+    command: ["sh", "-c", "pnpm build:packages && exec pnpm --filter @cinema/api dev"]
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/api/src
+          target: /app/apps/api/src
+        - action: rebuild
+          path: ./apps/api/package.json
+        - action: rebuild
+          path: ./apps/api/tsconfig.json
+        - action: rebuild
+          path: ./apps/api/nest-cli.json
+        - action: rebuild
+          path: ./apps/api/tsconfig.build.json
+        - action: sync+restart
+          path: ./packages/shared-types/src
+          target: /app/packages/shared-types/src
+        - action: sync+restart
+          path: ./packages/validation/src
+          target: /app/packages/validation/src
+        - action: sync+restart
+          path: ./packages/ui/src
+          target: /app/packages/ui/src
+        - action: sync+restart
+          path: ./packages/database/src/index.js
+          target: /app/packages/database/src/index.js
+        - action: sync+restart
+          path: ./packages/database/src/index.d.ts
+          target: /app/packages/database/src/index.d.ts
+        - action: rebuild
+          path: ./prisma
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./pnpm-lock.yaml
+        - action: rebuild
+          path: ./pnpm-workspace.yaml
+        - action: rebuild
+          path: ./docker/Dockerfile
+        - action: rebuild
+          path: ./.dockerignore
+        - action: rebuild
+          path: ./packages/database/package.json
+        - action: rebuild
+          path: ./packages/database/tsconfig.json
+        - action: rebuild
+          path: ./packages/shared-types/package.json
+        - action: rebuild
+          path: ./packages/shared-types/tsconfig.json
+        - action: rebuild
+          path: ./packages/shared-types/tsconfig.build.json
+        - action: rebuild
+          path: ./packages/validation/package.json
+        - action: rebuild
+          path: ./packages/validation/tsconfig.json
+        - action: rebuild
+          path: ./packages/validation/tsconfig.build.json
+        - action: rebuild
+          path: ./packages/ui/package.json
+        - action: rebuild
+          path: ./packages/ui/tsconfig.json
+        - action: rebuild
+          path: ./packages/ui/tsconfig.build.json
+  web:
+    build: *cinema-dev-build
+    environment:
+      NODE_ENV: development
+    command: ["sh", "-c", "pnpm build:packages && exec pnpm --filter @cinema/web dev"]
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/web/app
+          target: /app/apps/web/app
+        - action: sync
+          path: ./apps/web/components
+          target: /app/apps/web/components
+        - action: sync
+          path: ./apps/web/hooks
+          target: /app/apps/web/hooks
+        - action: sync
+          path: ./apps/web/lib
+          target: /app/apps/web/lib
+        - action: sync
+          path: ./apps/web/providers
+          target: /app/apps/web/providers
+        - action: sync
+          path: ./apps/web/styles
+          target: /app/apps/web/styles
+        - action: sync
+          path: ./apps/web/public
+          target: /app/apps/web/public
+        - action: rebuild
+          path: ./apps/web/package.json
+        - action: rebuild
+          path: ./apps/web/next.config.mjs
+        - action: rebuild
+          path: ./apps/web/postcss.config.mjs
+        - action: rebuild
+          path: ./apps/web/tsconfig.json
+        - action: sync+restart
+          path: ./packages/shared-types/src
+          target: /app/packages/shared-types/src
+        - action: sync+restart
+          path: ./packages/validation/src
+          target: /app/packages/validation/src
+        - action: sync+restart
+          path: ./packages/ui/src
+          target: /app/packages/ui/src
+        - action: sync+restart
+          path: ./packages/database/src/index.js
+          target: /app/packages/database/src/index.js
+        - action: sync+restart
+          path: ./packages/database/src/index.d.ts
+          target: /app/packages/database/src/index.d.ts
+        - action: rebuild
+          path: ./prisma
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./pnpm-lock.yaml
+        - action: rebuild
+          path: ./pnpm-workspace.yaml
+        - action: rebuild
+          path: ./docker/Dockerfile
+        - action: rebuild
+          path: ./.dockerignore
+        - action: rebuild
+          path: ./packages/database/package.json
+        - action: rebuild
+          path: ./packages/database/tsconfig.json
+        - action: rebuild
+          path: ./packages/shared-types/package.json
+        - action: rebuild
+          path: ./packages/shared-types/tsconfig.json
+        - action: rebuild
+          path: ./packages/shared-types/tsconfig.build.json
+        - action: rebuild
+          path: ./packages/validation/package.json
+        - action: rebuild
+          path: ./packages/validation/tsconfig.json
+        - action: rebuild
+          path: ./packages/validation/tsconfig.build.json
+        - action: rebuild
+          path: ./packages/ui/package.json
+        - action: rebuild
+          path: ./packages/ui/tsconfig.json
+        - action: rebuild
+          path: ./packages/ui/tsconfig.build.json

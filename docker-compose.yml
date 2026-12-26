@@ -1,3 +1,28 @@
+x-cinema-image: &cinema-image
+  image: heritage-cinema-local
+
+x-cinema-env: &cinema-env
+  NODE_ENV: production
+  EMAIL_FROM: ${EMAIL_FROM:-}
+  EMAIL_PROVIDER_API_KEY: ${EMAIL_PROVIDER_API_KEY:-}
+  DATABASE_URL: postgresql://cinema:cinema_dev_password@postgres:5432/cinema?schema=public
+  TEST_DATABASE_URL: postgresql://cinema:cinema_dev_password@postgres:5432/cinema_test?schema=public
+  REDIS_URL: redis://redis:6379
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-development-access-secret-change-me-123456}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-development-refresh-secret-change-me-123456}
+  COOKIE_SECRET: ${COOKIE_SECRET:-local-development-cookie-secret-change-me-123456}
+  APP_URL: ${APP_URL:-http://localhost:4001}
+  API_URL: ${API_URL:-http://localhost:4000}
+  PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-sk_test_local_placeholder}
+  PAYSTACK_PUBLIC_KEY: ${PAYSTACK_PUBLIC_KEY:-pk_test_local_placeholder}
+  PAYSTACK_WEBHOOK_SECRET: ${PAYSTACK_WEBHOOK_SECRET:-}
+  TICKET_QR_SECRET: ${TICKET_QR_SECRET:-}
+  SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@heritage.test}
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-ChangeMeStrongPassword123!}
+  SEED_MANAGER_EMAIL: ${SEED_MANAGER_EMAIL:-manager@heritage.test}
+  SEED_STAFF_EMAIL: ${SEED_STAFF_EMAIL:-staff@heritage.test}
+  SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD:-ChangeMeStrongPassword123!}
+
 services:
   postgres:
     image: postgres:17
@@ -32,6 +57,59 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  initialize:
+    <<: *cinema-image
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+    environment: *cinema-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "pnpm db:deploy && pnpm exec tsx docker/seed-if-empty.ts"]
+    restart: "no"
+
+  api:
+    <<: *cinema-image
+    environment: *cinema-env
+    ports:
+      - "4000:4000"
+    depends_on:
+      initialize:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["pnpm", "--filter", "@cinema/api", "start"]
+
+  web:
+    <<: *cinema-image
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+    ports:
+      - "4001:4001"
+    depends_on:
+      api:
+        condition: service_started
+    command: ["pnpm", "--filter", "@cinema/web", "start"]
+
+  test:
+    <<: *cinema-image
+    profiles: ["test"]
+    environment:
+      <<: *cinema-env
+      NODE_ENV: test
+      DATABASE_URL: postgresql://cinema:cinema_dev_password@postgres:5432/cinema_test?schema=public
+      REDIS_URL: redis://redis:6379/1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["sh", "-c", "pnpm db:deploy && pnpm exec tsx docker/seed-if-empty.ts && pnpm --filter @cinema/api test"]
 
 volumes:
   postgres_data:
