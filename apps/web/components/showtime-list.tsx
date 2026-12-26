@@ -23,13 +23,19 @@ function formatDayKey(value: string, timezone: string) {
 	}).format(new Date(value));
 }
 
-function formatDayLabel(value: string, timezone: string) {
-	return new Intl.DateTimeFormat("en-NG", {
-		weekday: "long",
-		month: "short",
-		day: "numeric",
-		timeZone: timezone,
-	}).format(new Date(value));
+function formatDayParts(value: string, timezone: string) {
+	const date = new Date(value);
+	return {
+		weekday: new Intl.DateTimeFormat("en-NG", {
+			weekday: "long",
+			timeZone: timezone,
+		}).format(date),
+		dateLabel: new Intl.DateTimeFormat("en-NG", {
+			month: "short",
+			day: "numeric",
+			timeZone: timezone,
+		}).format(date),
+	};
 }
 
 export function ShowtimeList({
@@ -148,14 +154,19 @@ export function ShowtimeList({
 	);
 
 	if (movieId) {
-		const dayGroups: { key: string; label: string; showtimes: ShowtimeSummary[] }[] = [];
+		const dayGroups: {
+			key: string;
+			weekday: string;
+			dateLabel: string;
+			showtimes: ShowtimeSummary[];
+		}[] = [];
 		for (const showtime of availableShowtimes) {
 			const key = formatDayKey(showtime.startsAt, activeLocation.timezone);
 			let group = dayGroups.find((entry) => entry.key === key);
 			if (!group) {
 				group = {
 					key,
-					label: formatDayLabel(showtime.startsAt, activeLocation.timezone),
+					...formatDayParts(showtime.startsAt, activeLocation.timezone),
 					showtimes: [],
 				};
 				dayGroups.push(group);
@@ -171,7 +182,10 @@ export function ShowtimeList({
 			>
 				{dayGroups.map((group) => (
 					<section key={group.key} className="showtime-day-group">
-						<div className="showtime-day-bar">{group.label}</div>
+						<div className="showtime-day-bar">
+							<span className="showtime-day-bar__weekday">{group.weekday}</span>
+							<span className="showtime-day-bar__date">{group.dateLabel}</span>
+						</div>
 						<div className="showtime-grid">
 							{group.showtimes.map(renderShowtime)}
 						</div>
