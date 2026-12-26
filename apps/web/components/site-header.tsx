@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGetCurrentUser } from "@/hooks/auth";
 import { useCinemaLocation } from "./location-context";
 
@@ -19,9 +19,11 @@ const links = [
 
 export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 	const [scrolled, setScrolled] = useState(false);
+	const [menuOpen, setMenuOpen] = useState(false);
 	const pathname = usePathname();
 	const overlayOnHome = overlay && pathname === "/";
 	const router = useRouter();
+	const menuRef = useRef<HTMLDivElement>(null);
 	const { locations, selectedLocation, setSelectedLocationId } =
 		useCinemaLocation();
 	const { user } = useGetCurrentUser();
@@ -45,6 +47,26 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 		window.addEventListener("scroll", updateScrollState, { passive: true });
 		return () => window.removeEventListener("scroll", updateScrollState);
 	}, [overlayOnHome]);
+
+	useEffect(() => {
+		if (!menuOpen) return;
+		const onPointerDown = (event: PointerEvent) => {
+			if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setMenuOpen(false);
+		};
+		document.addEventListener("pointerdown", onPointerDown);
+		document.addEventListener("keydown", onKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", onPointerDown);
+			document.removeEventListener("keydown", onKeyDown);
+		};
+	}, [menuOpen]);
+
+	useEffect(() => {
+		setMenuOpen(false);
+	}, [pathname]);
 
 	return (
 		<header
@@ -117,12 +139,20 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 					Book tickets
 				</Link>
 			</div>
-			<details
+			<div
+				ref={menuRef}
 				className="
 					mobile-menu
 				"
 			>
-				<summary aria-label="Open navigation">
+				<button
+					type="button"
+					aria-label="Open navigation"
+					aria-controls="mobile-navigation"
+					aria-expanded={menuOpen}
+					className="mobile-menu__trigger"
+					onClick={() => setMenuOpen((open) => !open)}
+				>
 					<span
 						aria-hidden="true"
 						className="
@@ -140,17 +170,23 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 					>
 						Menu
 					</span>
-				</summary>
-				<nav aria-label="Mobile navigation">
-					{links.map((link) => (
-						<Link key={link.href} href={link.href}>
-							{link.label}
+				</button>
+				{menuOpen ? (
+					<nav id="mobile-navigation" aria-label="Mobile navigation">
+						{links.map((link) => (
+							<Link key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>
+								{link.label}
+							</Link>
+						))}
+						<Link href="/account" onClick={() => setMenuOpen(false)}>
+							{user ? accountName : "Account / tickets"}
 						</Link>
-					))}
-					<Link href="/account">{user ? accountName : "Account / tickets"}</Link>
-					<Link href="/movies">Book tickets</Link>
-				</nav>
-			</details>
+						<Link href="/movies" onClick={() => setMenuOpen(false)}>
+							Book tickets
+						</Link>
+					</nav>
+				) : null}
+			</div>
 		</header>
 	);
 }
