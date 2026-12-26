@@ -51,7 +51,10 @@ export function ShowtimeList({
 		(locationId
 			? locations.find((location) => location.id === locationId)
 			: null) ?? selectedLocation;
-	const { showtimes, isLoading, isError, error } = useGetShowtimes(activeLocation?.id, movieId);
+	const { showtimes, isLoading, isError, error } = useGetShowtimes(
+		activeLocation?.id,
+		movieId,
+	);
 
 	useEffect(() => {
 		if (locationId) setSelectedLocationId(locationId);
@@ -59,7 +62,9 @@ export function ShowtimeList({
 
 	const availableShowtimes = showtimes
 		.filter((item) => item.availableTickets > 0)
-		.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+		.sort(
+			(a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
+		);
 
 	if (!activeLocation)
 		return (
@@ -88,7 +93,9 @@ export function ShowtimeList({
 					inline-error
 				"
 			>
-				{error instanceof Error ? error.message : "Showtimes could not be loaded."}
+				{error instanceof Error
+					? error.message
+					: "Showtimes could not be loaded."}
 			</p>
 		);
 	if (!availableShowtimes.length)
@@ -139,7 +146,9 @@ export function ShowtimeList({
 					currency: showtime.location.currency,
 				}).format(
 					(showtime.prices.length
-						? (showtime.prices.find((price) => price.seatCategory === 'STANDARD')?.amountMinor ?? 0)
+						? (showtime.prices.find(
+								(price) => price.seatCategory === "STANDARD",
+							)?.amountMinor ?? 0)
 						: 0) / 100,
 				)}
 			</small>
@@ -181,12 +190,37 @@ export function ShowtimeList({
 				"
 			>
 				{dayGroups.map((group) => (
-					<section key={group.key} className="showtime-day-group">
-						<div className="showtime-day-bar">
-							<span className="showtime-day-bar__weekday">{group.weekday}</span>
-							<span className="showtime-day-bar__date">{group.dateLabel}</span>
+					<section
+						key={group.key}
+						className="
+							showtime-day-group
+						"
+					>
+						<div
+							className="
+								showtime-day-bar
+							"
+						>
+							<span
+								className="
+									showtime-day-bar__weekday
+								"
+							>
+								{group.weekday}, {""}
+							</span>
+							<span
+								className="
+									showtime-day-bar__date
+								"
+							>
+								{group.dateLabel}
+							</span>
 						</div>
-						<div className="showtime-grid">
+						<div
+							className="
+								showtime-grid
+							"
+						>
 							{group.showtimes.map(renderShowtime)}
 						</div>
 					</section>
