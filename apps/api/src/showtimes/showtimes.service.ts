@@ -33,9 +33,9 @@ const showtimeInclude = {
 const publicShowtimeInclude = {
   movie: { select: { id: true, title: true, slug: true, posterUrl: true, synopsis: true, status: true } },
   location: { select: { id: true, name: true, city: true, currency: true, timezone: true } },
-  screen: { select: { id: true, name: true, number: true, type: true } },
+  screen: { select: { id: true, name: true, number: true, type: true, capacity: true } },
   prices: { orderBy: { seatCategory: 'asc' } },
-  screeningSeats: { where: { state: 'AVAILABLE' }, select: { id: true } },
+  bookings: { select: { quantity: true } },
 } satisfies Prisma.ShowtimeInclude;
 
 interface PriceData {
@@ -68,11 +68,8 @@ export class ShowtimesService {
     }
 
     const screen = await this.activeScreen(input.screenId, location.id);
-    const layoutVersionId = input.layoutVersionId ?? screen.activeLayoutVersionId;
-    if (!layoutVersionId) {
-      throw new BadRequestException({ code: 'LAYOUT_NOT_ACTIVE', message: 'Screen has no active seat layout' });
-    }
-    await this.resolveLayout(layoutVersionId, screen.id, true);
+    const layoutVersionId = input.layoutVersionId ?? null;
+    if (layoutVersionId) await this.resolveLayout(layoutVersionId, screen.id, true);
 
     const bufferBeforeMinutes = input.bufferBeforeMinutes ?? (await this.bufferSetting('showtime.bufferBeforeMinutes'));
     const bufferAfterMinutes = input.bufferAfterMinutes ?? (await this.bufferSetting('showtime.bufferAfterMinutes'));
@@ -80,10 +77,10 @@ export class ShowtimesService {
     this.validateStartTime(startsAt);
     const endsAt = this.deriveEndTime(startsAt, movie.durationMinutes);
 
-    const seats = await this.layoutSeats(screen.id, layoutVersionId);
+    const seats = layoutVersionId ? await this.layoutSeats(screen.id, layoutVersionId) : [];
     const prices = await this.resolvePriceData(
       input.prices,
-      this.categoriesFromSeats(seats),
+      layoutVersionId ? this.categoriesFromSeats(seats) : ['STANDARD'],
       location.currency,
       location.id,
     );
@@ -111,7 +108,7 @@ export class ShowtimesService {
             createdById: principal.id,
           },
         });
-        await this.createScreeningSeats(tx, showtime.id, layoutVersionId, seats);
+        if (layoutVersionId) await this.createScreeningSeats(tx, showtime.id, layoutVersionId, seats);
         await tx.showtimePrice.createMany({ data: prices.map((price) => ({ ...price, showtimeId: showtime.id })) });
         return tx.showtime.findUniqueOrThrow({ where: { id: showtime.id }, include: showtimeInclude });
       });
@@ -150,11 +147,11 @@ export class ShowtimesService {
   }
 
   async findPublic(query: PublicShowtimeQueryInput) {
-    await this.ensureLocationExists(query.locationId);
+    if (query.locationId) await this.ensureLocationExists(query.locationId);
     const range = this.dateRange(query.from, query.to, new Date(), this.addDays(new Date(), 7));
     const rows = await this.prisma.showtime.findMany({
       where: {
-        locationId: query.locationId,
+        ...(query.locationId ? { locationId: query.locationId } : {}),
         status: 'SCHEDULED',
         ...(query.movieId ? { movieId: query.movieId } : {}),
         ...(range ? { startsAt: range } : {}),
@@ -162,13 +159,17 @@ export class ShowtimesService {
         screen: { status: 'ACTIVE', deletedAt: null },
         movie: { deletedAt: null, status: { in: ['COMING_SOON', 'NOW_SHOWING'] } },
       },
-      include: publicShowtimeInclude,
+      include: { ...publicShowtimeInclude, bookings: {
+        where: { OR: [{ status: 'CONFIRMED' }, { status: 'PENDING_PAYMENT', expiresAt: { gt: new Date() } }] },
+        select: { quantity: true },
+      } },
       orderBy: { startsAt: 'asc' },
     });
 
-    return rows.map(({ screeningSeats, ...showtime }) => ({
+    return rows.map(({ bookings, ...showtime }) => ({
       ...showtime,
-      availableSeats: screeningSeats.length,
+      availableSeats: Math.max(0, showtime.screen.capacity - bookings.reduce((sum, booking) => sum + booking.quantity, 0)),
+      availableTickets: Math.max(0, showtime.screen.capacity - bookings.reduce((sum, booking) => sum + booking.quantity, 0)),
     }));
   }
 
@@ -219,12 +220,9 @@ export class ShowtimesService {
     }
 
     const screenId = input.screenId ?? current.screenId;
-    const screen = await this.activeScreen(screenId, current.locationId);
-    const layoutVersionId = input.layoutVersionId ?? (input.screenId ? screen.activeLayoutVersionId : current.layoutVersionId);
-    if (!layoutVersionId) {
-      throw new BadRequestException({ code: 'LAYOUT_NOT_ACTIVE', message: 'Screen has no active seat layout' });
-    }
-    await this.resolveLayout(layoutVersionId, screenId, Boolean(input.layoutVersionId || input.screenId));
+    await this.activeScreen(screenId, current.locationId);
+    const layoutVersionId = input.layoutVersionId ?? (screenId !== current.screenId ? null : current.layoutVersionId);
+    if (layoutVersionId) await this.resolveLayout(layoutVersionId, screenId, Boolean(input.layoutVersionId || input.screenId));
 
     const bufferBeforeMinutes = input.bufferBeforeMinutes ?? current.bufferBeforeMinutes;
     const bufferAfterMinutes = input.bufferAfterMinutes ?? current.bufferAfterMinutes;
@@ -232,10 +230,10 @@ export class ShowtimesService {
     this.validateStartTime(startsAt);
     const endsAt = this.deriveEndTime(startsAt, movie.durationMinutes);
 
-    const seats = await this.layoutSeats(screenId, layoutVersionId);
+    const seats = layoutVersionId ? await this.layoutSeats(screenId, layoutVersionId) : [];
     const location = await this.prisma.location.findUniqueOrThrow({ where: { id: current.locationId } });
     const prices = input.prices
-      ? await this.resolvePriceData(input.prices, this.categoriesFromSeats(seats), location.currency, location.id)
+      ? await this.resolvePriceData(input.prices, layoutVersionId ? this.categoriesFromSeats(seats) : ['STANDARD'], location.currency, location.id)
       : undefined;
 
     try {
@@ -262,7 +260,7 @@ export class ShowtimesService {
         });
         if (layoutVersionId !== current.layoutVersionId) {
           await tx.screeningSeat.deleteMany({ where: { showtimeId: id } });
-          await this.createScreeningSeats(tx, id, layoutVersionId, seats);
+          if (layoutVersionId) await this.createScreeningSeats(tx, id, layoutVersionId, seats);
         }
         if (prices) {
           await tx.showtimePrice.deleteMany({ where: { showtimeId: id } });

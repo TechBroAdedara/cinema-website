@@ -162,7 +162,7 @@ export class PublicShowtimesController {
 
   @Get('showtimes')
   @ApiOperation({ summary: 'List available showtimes at a location' })
-  @ApiQuery({ name: 'locationId', required: true })
+  @ApiQuery({ name: 'locationId', required: false })
   @ApiQuery({ name: 'movieId', required: false })
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })

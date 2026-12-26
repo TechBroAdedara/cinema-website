@@ -29,7 +29,7 @@ describe('phase 4 showtimes, conflicts, pricing, and cancellation', () => {
   const showtimeIds: string[] = [];
   const screenIds: string[] = [];
   const suffix = randomUUID().replace(/-/g, '').slice(0, 10);
-  const startsAt = new Date(Date.now() + 86_400_000);
+  const startsAt = new Date(Date.now() + 10 * 86_400_000);
   const durationMinutes = 100;
 
   async function createMovie(title: string): Promise<string> {

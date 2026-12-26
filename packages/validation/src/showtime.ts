@@ -43,7 +43,7 @@ export const showtimeQuerySchema = z.object({
 });
 
 export const publicShowtimeQuerySchema = z.object({
-  locationId: uuidSchema,
+  locationId: uuidSchema.optional(),
   movieId: uuidSchema.optional(),
   from: dateTimeSchema.optional(),
   to: dateTimeSchema.optional(),

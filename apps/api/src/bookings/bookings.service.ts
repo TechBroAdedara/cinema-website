@@ -330,14 +330,23 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({ where: { reference }, include: { hold: true } });
       if (!booking) throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
-      this.assertHoldOwner(booking.hold, guestToken, principal);
+      if (!booking.hold) throw new ConflictException('Use the general admission booking flow');
+      const emailOwner = Boolean(
+        principal && booking.email.trim().toLowerCase() === principal.email.trim().toLowerCase(),
+      );
+      if (!emailOwner) this.assertHoldOwner(booking.hold, guestToken, principal);
       if (booking.status === 'CANCELLED') return { reference, status: booking.status };
       if (booking.status !== 'PENDING_PAYMENT') throw new ConflictException({ code: 'BOOKING_STATE_INVALID', message: `Cannot cancel a ${booking.status} booking` });
+      const claimed = await tx.booking.updateMany({
+        where: { id: booking.id, status: 'PENDING_PAYMENT' },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancellationReason: 'Cancelled by customer' },
+      });
+      if (!claimed.count) throw new ConflictException('Booking status changed');
       await tx.screeningSeat.updateMany({
         where: { id: { in: booking.hold.seatIds }, activeHoldId: booking.holdId, state: 'HELD' },
         data: { state: 'AVAILABLE', activeHoldId: null },
       });
-      await tx.seatHold.update({ where: { id: booking.holdId }, data: { status: 'RELEASED' } });
+      await tx.seatHold.update({ where: { id: booking.hold.id }, data: { status: 'RELEASED' } });
       return tx.booking.update({
         where: { id: booking.id },
         data: { status: 'CANCELLED', cancelledAt: new Date(), cancellationReason: 'Cancelled by customer' },
@@ -386,16 +395,21 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async expireBooking(id: string, holdId: string, now: Date): Promise<void> {
+  private async expireBooking(id: string, holdId: string | null, now: Date): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({ where: { id }, include: { hold: true } });
       if (!booking || booking.status !== 'PENDING_PAYMENT' || booking.expiresAt > now) return;
+      const claimed = await tx.booking.updateMany({
+        where: { id, status: 'PENDING_PAYMENT', expiresAt: { lte: now } },
+        data: { status: 'EXPIRED' },
+      });
+      if (!claimed.count) return;
+      if (!holdId || !booking.hold) return;
       await tx.screeningSeat.updateMany({
         where: { id: { in: booking.hold.seatIds }, activeHoldId: holdId, state: 'HELD' },
         data: { state: 'AVAILABLE', activeHoldId: null },
       });
       await tx.seatHold.updateMany({ where: { id: holdId, status: 'CONVERTED' }, data: { status: 'EXPIRED' } });
-      await tx.booking.updateMany({ where: { id, status: 'PENDING_PAYMENT' }, data: { status: 'EXPIRED' } });
     });
   }
 
@@ -428,13 +442,16 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       throw new ForbiddenException({ code: 'HOLD_OWNER_MISMATCH', message: 'Guest token is invalid for this hold' });
     }
   }
-
   private assertBookingOwner(booking: { userId: string | null; email: string }, input: CreateBookingInput, principal?: AuthenticatedUser): void {
-    if (booking.userId ? booking.userId !== principal?.id : booking.email !== input.email.trim().toLowerCase()) {
-      throw new ForbiddenException({ code: 'BOOKING_OWNER_MISMATCH', message: 'This booking belongs to another customer' });
+    if (principal && booking.email.trim().toLowerCase() === principal.email.trim().toLowerCase()) {
+      return;
+    }
+    if (booking.userId ? booking.userId !== principal?.id :
+      booking.email !== input.email.trim().toLowerCase()) {
+      throw new ForbiddenException({ code: 'BOOKING_OWNER_MISMATCH',
+        message: 'This booking belongs to another customer' });
     }
   }
-
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
   }

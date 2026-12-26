@@ -333,111 +333,28 @@ const fictionalDemoSlugs = [
   'the-quiet-room',
 ] as const;
 
-// Formulated E2E schedules for Dec 20, 21, and 23 2026 (WAT).
-// These are made-up test schedules mapped to seeded Heritage branches, not published Heritage or Genesis showtimes.
-// Dec 23 sessions begin on The Angry Birds Movie 3's seeded release date.
-const formulatedShowtimeFixtures = [
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'the-secret-lives-of-baba-segis-wives',
-    startsAt: new Date('2026-12-20T10:00:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'bestie',
-    startsAt: new Date('2026-12-20T12:30:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'dune-part-three',
-    startsAt: new Date('2026-12-20T15:00:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'avengers-doomsday',
-    startsAt: new Date('2026-12-20T18:00:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'the-four-no-one-fights-alone',
-    startsAt: new Date('2026-12-21T10:00:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'the-secret-lives-of-baba-segis-wives',
-    startsAt: new Date('2026-12-21T13:00:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'dune-part-three',
-    startsAt: new Date('2026-12-21T15:30:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'avengers-doomsday',
-    startsAt: new Date('2026-12-21T18:30:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'avengers-doomsday',
-    startsAt: new Date('2026-12-20T10:00:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'the-secret-lives-of-baba-segis-wives',
-    startsAt: new Date('2026-12-20T13:15:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'bestie',
-    startsAt: new Date('2026-12-20T15:45:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'the-four-no-one-fights-alone',
-    startsAt: new Date('2026-12-20T18:15:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'dune-part-three',
-    startsAt: new Date('2026-12-21T10:00:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'bestie',
-    startsAt: new Date('2026-12-21T12:50:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'the-four-no-one-fights-alone',
-    startsAt: new Date('2026-12-21T15:20:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'avengers-doomsday',
-    startsAt: new Date('2026-12-21T18:15:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'the-angry-birds-movie-3',
-    startsAt: new Date('2026-12-23T10:00:00+01:00'),
-  },
-  {
-    branchCode: 'LAGOS001',
-    movieSlug: 'the-angry-birds-movie-3',
-    startsAt: new Date('2026-12-23T12:00:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'the-angry-birds-movie-3',
-    startsAt: new Date('2026-12-23T10:00:00+01:00'),
-  },
-  {
-    branchCode: 'ABUJA001',
-    movieSlug: 'the-angry-birds-movie-3',
-    startsAt: new Date('2026-12-23T12:00:00+01:00'),
-  },
-] as const;
+function buildFormulatedShowtimeFixtures(now: Date): Array<{ branchCode: string; movieSlug: string; startsAt: Date }> {
+  const fixtures: Array<{ branchCode: string; movieSlug: string; startsAt: Date }> = [];
+  const branches = ['LAGOS001', 'ABUJA001'];
+  const nowShowingSlugs = seedMovies.filter((movie) => movie.status === 'NOW_SHOWING').map((movie) => movie.slug);
+  const sessionHours = [9, 13, 17, 21];
+
+  for (let dayOffset = 0; dayOffset < 3; dayOffset += 1) {
+    for (let hourIndex = 0; hourIndex < sessionHours.length; hourIndex += 1) {
+      const startsAt = new Date(now);
+      startsAt.setDate(startsAt.getDate() + dayOffset);
+      startsAt.setHours(sessionHours[hourIndex], 0, 0, 0);
+      if (startsAt.getTime() <= now.getTime() + 30 * 60_000) continue;
+
+      branches.forEach((branchCode, branchIndex) => {
+        const slug = nowShowingSlugs[(dayOffset * 2 + hourIndex + branchIndex) % nowShowingSlugs.length];
+        if (slug) fixtures.push({ branchCode, movieSlug: slug, startsAt });
+      });
+    }
+  }
+
+  return fixtures;
+}
 
 const seedScreens = [
   {
@@ -554,7 +471,7 @@ async function seedFormulatedShowtimes(
   createdById: string,
 ): Promise<void> {
   const now = new Date();
-  for (const fixture of formulatedShowtimeFixtures) {
+  for (const fixture of buildFormulatedShowtimeFixtures(now)) {
     if (fixture.startsAt <= now) continue;
     const locationId = locationIds.get(fixture.branchCode);
     const movie = movieIds.get(fixture.movieSlug);
@@ -628,6 +545,78 @@ async function seedFormulatedShowtimes(
   }
 }
 
+async function seedCmsContent(): Promise<void> {
+  const now = new Date();
+  const featured = seedMovies.filter((movie) => movie.status === 'NOW_SHOWING' && movie.backdropUrl).slice(0, 3);
+
+  for (const [index, movie] of featured.entries()) {
+    const existing = await prisma.banner.findFirst({ where: { title: movie.title } });
+    const data = {
+      title: movie.title,
+      desktopImageUrl: movie.backdropUrl!,
+      mobileImageUrl: movie.posterUrl,
+      linkUrl: `/movies/${movie.slug}`,
+      isActive: true,
+      sortOrder: index,
+    };
+    if (existing) {
+      await prisma.banner.update({ where: { id: existing.id }, data });
+    } else {
+      await prisma.banner.create({ data });
+    }
+  }
+
+  const pages = [
+    {
+      slug: 'about',
+      title: 'About Heritage Cinema',
+      seoTitle: 'About Heritage Cinema',
+      seoDescription: 'Discover Heritage Cinema: modern screens, local stories, and a welcoming experience across Nigeria.',
+      body: [
+        'Heritage Cinema brings the best of local and international film to communities across Nigeria, with comfortable auditoriums, carefully curated programming, and warm hospitality.',
+        'From Nollywood premieres to family favourites and major studio releases, every screening is designed to make going to the movies feel like an occasion.',
+        'Explore our locations, browse what is showing now, and reserve your seats online before you arrive.',
+      ] as Prisma.InputJsonValue,
+    },
+    {
+      slug: 'contact',
+      title: 'Contact Heritage Cinema',
+      seoTitle: 'Contact Heritage Cinema',
+      seoDescription: 'Get in touch with Heritage Cinema or find directions to our Lagos and Abuja locations.',
+      body: [
+        'Have a question about a booking, a screening, or hosting an event? Reach out to our team at hello@heritagecinema.ng or call your nearest Heritage Cinema location.',
+        'Our Lagos and Abuja cinema pages include addresses, phone numbers, and directions to help you plan your visit.',
+      ] as Prisma.InputJsonValue,
+    },
+  ];
+
+  for (const page of pages) {
+    await prisma.cmsPage.upsert({
+      where: { slug: page.slug },
+      update: { ...page, status: 'PUBLISHED', publishedAt: now },
+      create: { ...page, status: 'PUBLISHED', publishedAt: now },
+    });
+  }
+
+  await prisma.promotion.upsert({
+    where: { code: 'HERITAGE10' },
+    update: { endsAt: new Date(now.getTime() + 90 * 86_400_000), status: 'ACTIVE' },
+    create: {
+      code: 'HERITAGE10',
+      name: 'Heritage Welcome Offer — 10% off',
+      type: 'PERCENTAGE',
+      value: 1000,
+      currency: 'NGN',
+      startsAt: new Date(now.getTime() - 86_400_000),
+      endsAt: new Date(now.getTime() + 90 * 86_400_000),
+      status: 'ACTIVE',
+      customerEligibility: 'ALL',
+      minimumAmountMinor: 0,
+      priority: 10,
+    },
+  });
+}
+
 async function main() {
   const permissionIds = new Map<string, string>();
 
@@ -677,13 +666,14 @@ async function main() {
   const passwordHash = await bcrypt.hash(adminPassword, 12);
   const admin = await prisma.user.upsert({
     where: { email: adminEmail.toLowerCase() },
-    update: {},
+    update: { emailVerifiedAt: new Date() },
     create: {
       email: adminEmail.toLowerCase(),
       passwordHash,
       firstName: 'Heritage',
       lastName: 'Administrator',
       status: 'ACTIVE',
+      emailVerifiedAt: new Date(),
     },
   });
 
@@ -819,6 +809,7 @@ async function main() {
   const seededMovies = await seedFilmCatalogue();
   console.info(`Seeded ${seededMovies.size} researched movies with release-month metadata`);
   await seedFormulatedShowtimes(locationIds, seededMovies, admin.id);
+  await seedCmsContent();
 
   const managerRole = await prisma.role.findUniqueOrThrow({ where: { name: 'LOCATION_MANAGER' } });
   const staffRole = await prisma.role.findUniqueOrThrow({ where: { name: 'LOCATION_STAFF' } });
@@ -844,13 +835,14 @@ async function main() {
   for (const staffUser of staffUsers) {
     const user = await prisma.user.upsert({
       where: { email: staffUser.email },
-      update: {},
+      update: { emailVerifiedAt: new Date() },
       create: {
         email: staffUser.email,
         passwordHash: staffPasswordHash,
         firstName: staffUser.firstName,
         lastName: staffUser.lastName,
         status: 'ACTIVE',
+        emailVerifiedAt: new Date(),
       },
     });
 

@@ -4,11 +4,13 @@ import { PromotionsModule } from '../promotions/promotions.module';
 import { RedisModule } from '../redis/redis.module';
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
+import { AdmissionBookingsService } from './admission-bookings.service';
+import { AdmissionBookingsController } from './admission-bookings.controller';
 
 @Module({
   imports: [AuthModule, PromotionsModule, RedisModule],
-  controllers: [BookingsController],
-  providers: [BookingsService],
+  controllers: [BookingsController, AdmissionBookingsController],
+  providers: [BookingsService, AdmissionBookingsService],
   exports: [BookingsService],
 })
 export class BookingsModule {}
