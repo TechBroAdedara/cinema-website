@@ -13,7 +13,7 @@ export async function createTestApp(): Promise<{
   prisma: PrismaService;
 }> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), { rawBody: true });
 
   await app.register(cookie as unknown as FastifyPluginAsync<FastifyCookieOptions>, {
     secret: process.env.COOKIE_SECRET,

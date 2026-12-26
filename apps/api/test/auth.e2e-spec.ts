@@ -10,6 +10,7 @@ import { AppModule } from '../src/app.module';
 import { AllExceptionsFilter } from '../src/common/all-exceptions.filter';
 import { ApiResponseInterceptor } from '../src/common/api-response.interceptor';
 import { PrismaService } from '../src/database/prisma.service';
+import { hashToken } from '../src/auth/token.util';
 
 jest.setTimeout(60_000);
 
@@ -37,6 +38,7 @@ describe('authentication API', () => {
 
   afterAll(async () => {
     if (prisma) {
+      await prisma.emailVerificationToken.deleteMany({ where: { email } });
       await prisma.customer.deleteMany({ where: { email } });
       await prisma.user.deleteMany({ where: { email } });
     }
@@ -51,26 +53,61 @@ describe('authentication API', () => {
     expect(response.body.data.status).toBe('ready');
   });
 
-  it('registers a customer account', async () => {
+  it('requires email verification before registration', async () => {
+    const unverified = await request(app.getHttpServer()).post('/api/v1/auth/register').send({
+      email,
+      password,
+      firstName: 'Test',
+      lastName: 'Customer',
+      verificationCode: '000000',
+    });
+    expect(unverified.status).toBe(401);
+    expect(unverified.body.error.code).toBe('EMAIL_VERIFICATION_REQUIRED');
+
+    const verification = await request(app.getHttpServer())
+      .post('/api/v1/auth/email-verification/request')
+      .send({ email });
+    expect(verification.status).toBe(201);
+    expect(verification.body.data.devCode).toMatch(/^\d{6}$/);
+
+    const wrongCode = String((Number(verification.body.data.devCode) + 1) % 1_000_000).padStart(6, '0');
+    const wrongToken = await request(app.getHttpServer()).post('/api/v1/auth/register').send({
+      email,
+      password,
+      firstName: 'Test',
+      lastName: 'Customer',
+      verificationCode: wrongCode,
+    });
+    expect(wrongToken.status).toBe(401);
+    expect(wrongToken.body.error.code).toBe('EMAIL_VERIFICATION_REQUIRED');
+
     const response = await request(app.getHttpServer()).post('/api/v1/auth/register').send({
       email,
       password,
       firstName: 'Test',
       lastName: 'Customer',
+      verificationCode: verification.body.data.devCode,
     });
 
     expect(response.status).toBe(201);
     expect(response.body.success).toBe(true);
     expect(response.body.data.email).toBe(email);
     expect(response.body.data.roles).toContain('CUSTOMER');
+    const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { emailVerifiedAt: true } });
+    expect(user.emailVerifiedAt).not.toBeNull();
   });
 
   it('rejects duplicate registration', async () => {
+    const code = '123456';
+    await prisma.emailVerificationToken.create({
+      data: { email, tokenHash: hashToken(`${email}:${code}`), expiresAt: new Date(Date.now() + 60_000) },
+    });
     const response = await request(app.getHttpServer()).post('/api/v1/auth/register').send({
       email,
       password,
       firstName: 'Test',
       lastName: 'Customer',
+      verificationCode: code,
     });
 
     expect(response.status).toBe(409);

@@ -11,6 +11,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  emailVerificationRequestSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -23,7 +24,13 @@ import type { RequestWithContext } from '../common/request-context';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { clearAuthCookies, setAuthCookies } from './auth-cookies';
 import { AuthService } from './auth.service';
-import { ForgotPasswordDto, LoginDto, RegisterDto, ResetPasswordDto } from './auth.dto';
+import {
+  EmailVerificationRequestDto,
+  ForgotPasswordDto,
+  LoginDto,
+  RegisterDto,
+  ResetPasswordDto,
+} from './auth.dto';
 import { JwtAuthGuard, REFRESH_COOKIE } from './jwt-auth.guard';
 
 @ApiTags('auth')
@@ -34,8 +41,17 @@ export class AuthController {
     private readonly config: ConfigService,
   ) {}
 
+  @Post('email-verification/request')
+  @ApiOperation({ summary: 'Request a 6-digit code to verify an email before registration' })
+  @ApiBody({ type: EmailVerificationRequestDto })
+  async requestEmailVerification(
+    @Body(new ZodValidationPipe(emailVerificationRequestSchema)) body: EmailVerificationRequestDto,
+  ) {
+    return this.authService.requestEmailVerification(body.email);
+  }
+
   @Post('register')
-  @ApiOperation({ summary: 'Register a customer account' })
+  @ApiOperation({ summary: 'Register a verified customer account and link existing guest bookings' })
   @ApiBody({ type: RegisterDto })
   async register(@Body(new ZodValidationPipe(registerSchema)) body: RegisterDto) {
     return this.authService.register(body);

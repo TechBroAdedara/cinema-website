@@ -4,7 +4,12 @@ import type { AuthenticatedUser } from '@cinema/shared-types';
 import { apiRequest } from '@/lib/api';
 
 export interface LoginInput { email: string; password: string }
-export interface RegisterInput extends LoginInput { firstName: string; lastName: string }
+export interface RegisterInput extends LoginInput {
+  firstName: string;
+  lastName: string;
+  verificationCode: string;
+}
+export interface EmailVerificationRequestResult { message: string; devCode?: string }
 
 export function useGetCurrentUser() {
   const query = useQuery({
@@ -24,6 +29,20 @@ export function useLogin() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['current-user'] }),
   });
   return { login: mutation.mutateAsync, isPending: mutation.isPending, error: mutation.error };
+}
+
+export function useRequestEmailVerification() {
+  const mutation = useMutation({
+    mutationFn: (email: string) => apiRequest<EmailVerificationRequestResult>('/auth/email-verification/request', {
+      method: 'POST', body: JSON.stringify({ email }),
+    }),
+  });
+  return {
+    requestVerification: mutation.mutateAsync,
+    isPending: mutation.isPending,
+    isSuccess: mutation.isSuccess,
+    error: mutation.error,
+  };
 }
 
 export function useRegister() {

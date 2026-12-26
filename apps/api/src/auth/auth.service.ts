@@ -3,12 +3,14 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser, AuthTokens } from '@cinema/shared-types';
 import jwt from 'jsonwebtoken';
 import { PrismaService } from '../database/prisma.service';
+import { randomInt } from 'node:crypto';
 import { addDays, hashPassword, hashToken, newOpaqueToken, verifyPassword } from './token.util';
 import type { RegisterResult, RequestMetadata } from './auth-service.interface';
 
@@ -18,6 +20,7 @@ type UserRecord = {
   firstName: string;
   lastName: string;
   status: string;
+  emailVerifiedAt: Date | null;
   passwordHash: string;
   failedLoginAttempts: number;
   lockedUntil: Date | null;
@@ -34,13 +37,55 @@ export class AuthService {
     private readonly config: ConfigService,
   ) {}
 
+  async requestEmailVerification(email: string): Promise<{ message: string; devCode?: string }> {
+    const existing = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (existing) {
+      return { message: 'If the email can be used, a verification code has been sent' };
+    }
+
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const expiresAt = new Date(Date.now() + 15 * 60_000);
+    await this.prisma.$transaction([
+      this.prisma.emailVerificationToken.updateMany({
+        where: { email, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.emailVerificationToken.create({
+        data: { email, tokenHash: hashToken(`${email}:${code}`), expiresAt },
+      }),
+    ]);
+
+    await this.deliverVerificationEmail(email, code);
+    const devCode = this.config.get<string>('app.nodeEnv') === 'production' ? undefined : code;
+    return {
+      message: 'If the email can be used, a verification code has been sent',
+      ...(devCode ? { devCode } : {}),
+    };
+  }
+
   async register(input: {
     email: string;
     password: string;
     firstName: string;
     lastName: string;
     phone?: string;
+    verificationCode: string;
   }): Promise<RegisterResult> {
+    const verification = await this.prisma.emailVerificationToken.findUnique({
+      where: { tokenHash: hashToken(`${input.email}:${input.verificationCode}`) },
+    });
+    if (
+      !verification ||
+      verification.usedAt ||
+      verification.expiresAt <= new Date() ||
+      verification.email !== input.email
+    ) {
+      throw new UnauthorizedException({
+        code: 'EMAIL_VERIFICATION_REQUIRED',
+        message: 'Verify your email address before creating an account',
+      });
+    }
+
     const customerRole = await this.prisma.role.findUnique({ where: { name: 'CUSTOMER' } });
     if (!customerRole) {
       throw new Error('CUSTOMER role is missing; run database seed');
@@ -48,31 +93,78 @@ export class AuthService {
 
     const passwordHash = await hashPassword(input.password);
     try {
-      const user = await this.prisma.user.create({
-        data: {
-          email: input.email,
-          passwordHash,
-          firstName: input.firstName,
-          lastName: input.lastName,
-          phone: input.phone,
-          roles: { create: { roleId: customerRole.id } },
-          customer: {
-            create: {
-              email: input.email,
-              phone: input.phone,
-              firstName: input.firstName,
-              lastName: input.lastName,
+      return await this.prisma.$transaction(async (tx) => {
+        const consumed = await tx.emailVerificationToken.updateMany({
+          where: { id: verification.id, usedAt: null },
+          data: { usedAt: new Date() },
+        });
+        if (consumed.count !== 1) {
+          throw new UnauthorizedException({
+            code: 'EMAIL_VERIFICATION_REQUIRED',
+            message: 'Verify your email address before creating an account',
+          });
+        }
+
+        const user = await tx.user.create({
+          data: {
+            email: input.email,
+            passwordHash,
+            firstName: input.firstName,
+            lastName: input.lastName,
+            phone: input.phone,
+            emailVerifiedAt: new Date(),
+            roles: { create: { roleId: customerRole.id } },
+            customer: {
+              create: {
+                email: input.email,
+                phone: input.phone,
+                firstName: input.firstName,
+                lastName: input.lastName,
+              },
             },
           },
-        },
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-        },
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            customer: { select: { id: true } },
+          },
+        });
+
+        const guestCustomers = await tx.customer.findMany({
+          where: { email: input.email, userId: null },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true },
+        });
+        const guestCustomerIds = guestCustomers.map((customer) => customer.id);
+        if (!user.customer) throw new Error('Customer record was not created');
+        const canonicalCustomerId = user.customer.id;
+
+        await tx.booking.updateMany({
+          where: { email: input.email, userId: null },
+          data: { userId: user.id, customerId: canonicalCustomerId },
+        });
+        if (guestCustomerIds.length) {
+          await tx.booking.updateMany({
+            where: { customerId: { in: guestCustomerIds }, userId: null },
+            data: { userId: user.id, customerId: canonicalCustomerId },
+          });
+          await tx.notification.updateMany({
+            where: { customerId: { in: guestCustomerIds } },
+            data: { customerId: canonicalCustomerId },
+          });
+          await tx.customer.deleteMany({ where: { id: { in: guestCustomerIds } } });
+        }
+
+        return {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          roles: ['CUSTOMER'],
+        };
       });
-      return { ...user, roles: ['CUSTOMER'] };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new ConflictException({ code: 'EMAIL_IN_USE', message: 'Email address is already registered' });
@@ -269,7 +361,51 @@ export class AuthService {
   }
 
   private isLoginEligible(user: UserRecord | null): user is UserRecord {
-    return Boolean(user && user.status === 'ACTIVE' && !user.deletedAt);
+    return Boolean(user && user.status === 'ACTIVE' && !user.deletedAt && user.emailVerifiedAt);
+  }
+
+  private async deliverVerificationEmail(email: string, code: string): Promise<void> {
+    const nodeEnv = this.config.get<string>('app.nodeEnv');
+    if (nodeEnv === 'test') {
+      return;
+    }
+
+    const apiKey = this.config.get<string>('notifications.emailApiKey');
+    const from = this.config.get<string>('notifications.emailFrom');
+    if (!apiKey || !from) {
+      if (nodeEnv === 'production') {
+        throw new ServiceUnavailableException({
+          code: 'EMAIL_DELIVERY_UNAVAILABLE',
+          message: 'Email verification is not configured',
+        });
+      }
+      return;
+    }
+
+    const url = `${this.config.getOrThrow<string>('app.url')}/auth/register?email=${encodeURIComponent(email)}`;
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from,
+          to: [email],
+          subject: 'Verify your email address',
+          text: `Your 6-digit verification code is ${code}.\n\nEnter it on ${url} to create your account. This code expires in 15 minutes.`,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        throw new Error('Email delivery failed');
+      }
+    } catch {
+      if (nodeEnv === 'production') {
+        throw new ServiceUnavailableException({
+          code: 'EMAIL_DELIVERY_FAILED',
+          message: 'Unable to send verification email',
+        });
+      }
+    }
   }
 
   private async registerFailedAttempt(user: UserRecord): Promise<void> {

@@ -1,5 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+export class EmailVerificationRequestDto {
+  @ApiProperty({ example: 'customer@example.com' })
+  email!: string;
+}
+
 export class RegisterDto {
   @ApiProperty({ example: 'customer@example.com' })
   email!: string;
@@ -15,6 +20,9 @@ export class RegisterDto {
 
   @ApiProperty({ required: false, example: '+2348012345678' })
   phone?: string;
+
+  @ApiProperty({ example: '123456' })
+  verificationCode!: string;
 }
 
 export class LoginDto {
