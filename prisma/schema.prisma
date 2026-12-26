@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client-js"
-  output   = "../packages/database/src/generated/client-phase6"
+  output   = "../packages/database/src/generated/client-management"
 }
 
 datasource db {
@@ -137,6 +137,36 @@ enum OutboxStatus {
   FAILED
 }
 
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  ABANDONED
+  REFUNDED
+}
+
+enum PaymentEventStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  CANCELLED
+  REFUNDED
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSED
+  FAILED
+}
+
 model User {
   id                   String               @id @default(uuid()) @db.Uuid
   email                String               @unique @db.VarChar(255)
@@ -191,17 +221,29 @@ model RefreshToken {
   @@index([expiresAt])
 }
 
-model PasswordResetToken {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @db.Uuid
-  tokenHash String    @unique @db.VarChar(64)
-  expiresAt DateTime  @db.Timestamptz(6)
-  usedAt    DateTime? @db.Timestamptz(6)
-  createdAt DateTime  @default(now()) @db.Timestamptz(6)
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model PasswordResetToken {
+    id        String    @id @default(uuid()) @db.Uuid
+    userId    String    @db.Uuid
+    tokenHash String    @unique @db.VarChar(64)
+    expiresAt DateTime  @db.Timestamptz(6)
+    usedAt    DateTime? @db.Timestamptz(6)
+    createdAt DateTime  @default(now()) @db.Timestamptz(6)
+    user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
-}
+    @@index([userId])
+  }
+
+  model EmailVerificationToken {
+    id        String    @id @default(uuid()) @db.Uuid
+    email     String    @db.VarChar(255)
+    tokenHash String    @unique @db.VarChar(64)
+    expiresAt DateTime  @db.Timestamptz(6)
+    usedAt    DateTime? @db.Timestamptz(6)
+    createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+    @@index([email])
+  }
+
 
 model Role {
   id                String           @id @default(uuid()) @db.Uuid
@@ -564,7 +606,7 @@ model Showtime {
   movieId             String              @db.Uuid
   locationId          String              @db.Uuid
   screenId            String              @db.Uuid
-  layoutVersionId     String              @db.Uuid
+  layoutVersionId     String?             @db.Uuid
   startsAt            DateTime            @db.Timestamptz(6)
   endsAt              DateTime            @db.Timestamptz(6)
   bufferBeforeMinutes Int                 @default(15)
@@ -578,7 +620,7 @@ model Showtime {
   movie               Movie               @relation(fields: [movieId], references: [id], onDelete: Restrict)
   location            Location            @relation(fields: [locationId], references: [id], onDelete: Restrict)
   screen              Screen              @relation(fields: [screenId], references: [id], onDelete: Restrict)
-  layoutVersion       SeatLayoutVersion   @relation(fields: [layoutVersionId], references: [id], onDelete: Restrict)
+  layoutVersion       SeatLayoutVersion?  @relation(fields: [layoutVersionId], references: [id], onDelete: Restrict)
   createdBy           User?               @relation("ShowtimeCreator", fields: [createdById], references: [id])
   prices              ShowtimePrice[]
   screeningSeats      ScreeningSeat[]
@@ -663,7 +705,9 @@ model SeatHold {
 model Booking {
   id                 String        @id @default(uuid()) @db.Uuid
   reference          String        @unique @db.VarChar(24)
-  holdId             String        @unique @db.Uuid
+  holdId             String?       @unique @db.Uuid
+  guestTokenHash     String?       @db.VarChar(64)
+  quantity           Int           @default(1)
   showtimeId         String        @db.Uuid
   userId             String?       @db.Uuid
   customerId         String?       @db.Uuid
@@ -685,12 +729,14 @@ model Booking {
   cancellationReason String?       @db.VarChar(500)
   createdAt          DateTime      @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
-  hold               SeatHold      @relation(fields: [holdId], references: [id], onDelete: Restrict)
+  hold               SeatHold?     @relation(fields: [holdId], references: [id], onDelete: Restrict)
   showtime           Showtime      @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
   user               User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   customer           Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   promotion          Promotion?    @relation(fields: [promotionId], references: [id], onDelete: SetNull)
   seats              BookingSeat[]
+  payments           Payment[]
+  tickets            Ticket[]
 
   @@index([showtimeId, status])
   @@index([email, createdAt])
@@ -707,15 +753,17 @@ model BookingSeat {
   category        SeatCategory
   unitAmountMinor Int
   currency        String        @db.VarChar(3)
+  confirmedAt     DateTime?     @db.Timestamptz(6)
   createdAt       DateTime      @default(now()) @db.Timestamptz(6)
-  booking         Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  screeningSeat   ScreeningSeat @relation(fields: [screeningSeatId], references: [id], onDelete: Restrict)
-  seat            Seat          @relation(fields: [seatId], references: [id], onDelete: Restrict)
+
+  booking        Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  screeningSeat  ScreeningSeat @relation(fields: [screeningSeatId], references: [id], onDelete: Restrict)
+  seat           Seat          @relation(fields: [seatId], references: [id], onDelete: Restrict)
+  ticket         Ticket?
 
   @@index([bookingId])
   @@index([screeningSeatId])
 }
-
 model AuditLog {
   id          String    @id @default(uuid()) @db.Uuid
   actorUserId String?   @db.Uuid
@@ -774,4 +822,72 @@ model OutboxEvent {
 
   @@index([status, nextAttemptAt])
   @@index([aggregateType, aggregateId])
+}
+
+model Payment {
+  id            String         @id @default(uuid()) @db.Uuid
+  bookingId     String         @db.Uuid
+  provider      String         @db.VarChar(32)
+  reference     String         @unique @db.VarChar(120)
+  amountMinor   Int
+  currency      String         @db.VarChar(3)
+  status        PaymentStatus  @default(PENDING)
+  checkoutUrl   String?        @db.Text
+  paidAt        DateTime?      @db.Timestamptz(6)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(6)
+  booking       Booking        @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  events        PaymentEvent[]
+  refunds       Refund[]
+
+  @@index([bookingId, createdAt])
+}
+
+model PaymentEvent {
+  id         String             @id @default(uuid()) @db.Uuid
+  paymentId  String             @db.Uuid
+  eventKey   String             @unique @db.VarChar(200)
+  eventType  String             @db.VarChar(80)
+  status     PaymentEventStatus @default(RECEIVED)
+  createdAt  DateTime           @default(now()) @db.Timestamptz(6)
+  processedAt DateTime?          @db.Timestamptz(6)
+  payment    Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId, createdAt])
+}
+
+  model Ticket {
+    id            String       @id @default(uuid()) @db.Uuid
+    bookingSeatId String?      @unique @db.Uuid
+    bookingId     String       @db.Uuid
+    reference     String       @unique @db.VarChar(40)
+    tokenNonce    String?      @unique @db.VarChar(32)
+    status        TicketStatus @default(VALID)
+  usedAt        DateTime?    @db.Timestamptz(6)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+  bookingSeat   BookingSeat? @relation(fields: [bookingSeatId], references: [id], onDelete: Restrict)
+  booking       Booking      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([bookingId])
+}
+
+model Refund {
+  id                String       @id @default(uuid()) @db.Uuid
+  paymentId         String       @db.Uuid
+  reference         String       @unique @db.VarChar(120)
+  amountMinor       Int
+  currency          String       @db.VarChar(3)
+  reason            String       @db.VarChar(500)
+  status            RefundStatus @default(REQUESTED)
+  requestedById     String?      @db.Uuid
+  reviewedById      String?      @db.Uuid
+  providerReference String?      @db.VarChar(120)
+  processedAt       DateTime?    @db.Timestamptz(6)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(6)
+  payment           Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId, createdAt])
+  @@index([status, createdAt])
 }

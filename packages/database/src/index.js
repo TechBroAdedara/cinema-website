@@ -1,4 +1,4 @@
-const { PrismaClient, Prisma } = require('./generated/client-phase6');
+const { PrismaClient, Prisma } = require('./generated/client-management');
 
 const globalForPrisma = globalThis;
 
