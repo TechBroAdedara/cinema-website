@@ -21,6 +21,41 @@ Planning and design documents:
 
 ## Local setup
 
+### Run everything with Docker Compose
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Open the website at http://localhost:4001 and the API documentation at http://localhost:4000/api/docs. Compose runs migrations and seeds the development database when it has no movies. Existing databases are left unseeded.
+
+### Develop with Compose Watch
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build --watch
+```
+
+The API and website run in development mode with live reload. Shared package changes restart the application containers and rebuild the packages. Changes to dependencies, Prisma files, and build configuration rebuild the images. Database volumes remain in place. Stop with Ctrl+C, then run `docker compose down` if you want to remove the containers.
+
+Run the API test suite in an isolated test database with `docker compose --profile test run --rm test`. Stop the stack with `docker compose down`. This keeps database volumes.
+
+### Public payment callback for local testing
+
+Expose the web port 4001 and API port 4000 with your tunnels. Set these values in the local `.env` using your actual public origins.
+
+```dotenv
+APP_URL=https://YOUR-WEB-TUNNEL
+API_URL=https://YOUR-API-TUNNEL
+NEXT_PUBLIC_API_URL=https://YOUR-API-TUNNEL/api/v1
+```
+
+Rebuild with `docker compose up --build -d` after changing the public API URL. Paystack receives `APP_URL/payment/return?booking=BOOKING_REFERENCE` during initialization and adds its payment reference on return. Paystack webhooks are accepted at `POST /api/v1/webhooks/paystack` (signature verified, provider re-verified, deduped by event key) and the reconciliation worker remains as a fallback. Set `PAYSTACK_WEBHOOK_SECRET` when using Paystack's newer webhook signing secret; legacy `x-paystack-signature` + `PAYSTACK_SECRET_KEY` is also supported. Set `TICKET_QR_SECRET` for signed ticket QR tokens.
+
+Use Paystack test credentials for local payment testing. Keep the same web tunnel open throughout the checkout and return.
+
+### Run without application containers
+
 ```powershell
 corepack pnpm install
 corepack pnpm db:generate
