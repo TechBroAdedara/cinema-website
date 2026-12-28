@@ -133,7 +133,7 @@ export function TicketViewer() {
 					>
 						Load account tickets
 					</button>
-					{!user && userLoading && (
+					{!user && !userLoading && (
 						<Link
 							href="/auth/login?next=%2Ftickets"
 							className="
