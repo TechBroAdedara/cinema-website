@@ -38,6 +38,14 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build --watc
 
 The API and website run in development mode with live reload. Shared package changes restart the application containers and rebuild the packages. Changes to dependencies, Prisma files, and build configuration rebuild the images. Database volumes remain in place. Stop with Ctrl+C, then run `docker compose down` if you want to remove the containers.
 
+Run the command from the repository root. The development overlay must be used with the base Compose file. After adding a Prisma migration, apply it to the local database once the API container has rebuilt:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml exec api pnpm db:deploy
+```
+
+Keep the Watch command running while editing. If you change the Compose files or environment variables, stop Watch and start it again with `--build`.
+
 Run the API test suite in an isolated test database with `docker compose --profile test run --rm test`. Stop the stack with `docker compose down`. This keeps database volumes.
 
 ### Public payment callback for local testing
@@ -93,3 +101,10 @@ The platform is a pnpm workspace containing:
 - `packages/database` — generated Prisma client and singleton
 
 PostgreSQL is the authoritative source for booking, payment, and seat inventory state. Redis accelerates locks and background work but is never authoritative.
+# Cart checkout
+
+Review a saved cart at `/cart?step=review` to create a booking and continue to payment. Ticket capacity is held for ten minutes after booking creation. Payment confirmation issues tickets and a concession pickup reference in the same transaction. Confirmation emails include the concession quantities and pickup reference when email delivery is configured.
+
+Concessions support an optional stock limit per item. The limit covers held and sold units from cart bookings. Increase it to restock, or leave it blank for unlimited availability. Cancelled and expired bookings release their holds. Staff pickup management remains future work.
+
+The opt-in checkout integration test uses a migrated PostgreSQL database. Set `PHASE3_DATABASE_URL` to a disposable database with an active location and at least one movie, then run `apps/api/test/cart-checkout.integration.spec.ts` with the API Jest configuration. The test creates and removes its own fixtures.
