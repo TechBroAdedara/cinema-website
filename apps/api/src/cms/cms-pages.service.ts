@@ -48,6 +48,14 @@ export class CmsPagesService {
     return page;
   }
 
+  async findPublicPages() {
+    return this.prisma.cmsPage.findMany({
+      where: { status: 'PUBLISHED', deletedAt: null },
+      select: { slug: true, title: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   async findPublicBySlug(slug: string) {
     const page = await this.prisma.cmsPage.findFirst({
       where: { slug, status: 'PUBLISHED', deletedAt: null },

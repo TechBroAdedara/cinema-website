@@ -149,6 +149,9 @@ describe('phase 3 movies, media, banners, cms, and promotions', () => {
     const hidden = await request(app.getHttpServer()).get(`/api/v1/public/pages/${slug}`);
     expect(hidden.status).toBe(404);
     expect(hidden.body.error.code).toBe('CMS_PAGE_NOT_FOUND');
+    const publicListBefore = await request(app.getHttpServer()).get('/api/v1/public/pages');
+    expect(publicListBefore.status).toBe(200);
+    expect(publicListBefore.body.data.map((page: { slug: string }) => page.slug)).not.toContain(slug);
 
     const published = await adminAgent
       .patch(`/api/v1/cms/pages/${pageId}/status`)
@@ -159,6 +162,9 @@ describe('phase 3 movies, media, banners, cms, and promotions', () => {
     const visible = await request(app.getHttpServer()).get(`/api/v1/public/pages/${slug}`);
     expect(visible.status).toBe(200);
     expect(visible.body.data.body[0].text).toBe('Published content.');
+    const publicListAfter = await request(app.getHttpServer()).get('/api/v1/public/pages');
+    expect(publicListAfter.status).toBe(200);
+    expect(publicListAfter.body.data.map((page: { slug: string }) => page.slug)).toContain(slug);
   });
 
   it('validates promotion eligibility, restrictions, limits, and discounts server-side', async () => {

@@ -5,18 +5,30 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Skeleton } from "@cinema/ui";
 import { useGetCurrentUser } from "@/hooks/auth";
+import { useGetCmsPages } from "@/hooks/cms";
 import { useCinemaLocation } from "./location-context";
 
-const links = [
+const staticLinks = [
 	{ href: "/", label: "Home" },
 	{ href: "/movies", label: "Movies" },
 	{ href: "/now-showing", label: "Now Showing" },
 	{ href: "/coming-soon", label: "Coming Soon" },
 	{ href: "/cinemas", label: "Cinemas" },
 	{ href: "/offers", label: "Offers" },
-	{ href: "/about", label: "About" },
-	{ href: "/contact", label: "Contact" },
 ];
+
+const reservedSlugs = new Set([
+	"movies", "now-showing", "coming-soon", "cinemas", "offers",
+	"account", "tickets", "checkout", "login", "register", "auth", "admin", "staff", "payment",
+]);
+
+function navLabel(slug: string) {
+	return slug
+		.split("-")
+		.filter(Boolean)
+		.map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+		.join(" ");
+}
 
 export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 	const [scrolled, setScrolled] = useState(false);
@@ -28,6 +40,13 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 	const { locations, selectedLocation, setSelectedLocationId } =
 		useCinemaLocation();
 	const { user, isLoading: userLoading } = useGetCurrentUser();
+	const { pages: cmsPages } = useGetCmsPages();
+	const links = [
+		...staticLinks,
+		...cmsPages
+			.filter((page) => !reservedSlugs.has(page.slug))
+			.map((page) => ({ href: `/${page.slug}`, label: navLabel(page.slug) })),
+	];
 	const accountName = user
 		? `${user.firstName} ${user.lastName}`.trim() || user.email
 		: "Account";

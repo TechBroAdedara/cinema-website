@@ -81,6 +81,12 @@ export class CmsPagesController {
 export class PublicCmsPagesController {
   constructor(private readonly cmsPagesService: CmsPagesService) {}
 
+  @Get('pages')
+  @ApiOperation({ summary: 'List published CMS pages' })
+  findAllPublic() {
+    return this.cmsPagesService.findPublicPages();
+  }
+
   @Get('pages/:slug')
   @ApiOperation({ summary: 'Get a published CMS page by slug' })
   findOne(@Param('slug') slug: string) {
