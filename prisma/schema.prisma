@@ -196,6 +196,7 @@ model User {
   customer             Customer?
   seatHolds            SeatHold[]
   bookings             Booking[]
+  carts                Cart[]
   auditLogs            AuditLog[]           @relation("AuditActor")
   notifications        Notification[]
 
@@ -374,10 +375,72 @@ model Location {
   promotionLocations PromotionLocation[]
   showtimes          Showtime[]
   defaultPrices      DefaultPrice[]
+  concessionItems    ConcessionItem[]
 
   @@index([status])
   @@index([city, state])
   @@index([deletedAt])
+}
+
+enum ConcessionCategory {
+  POPCORN
+  DRINK
+  SNACK
+  COMBO
+  OTHER
+}
+
+model ConcessionItem {
+  id          String             @id @default(uuid()) @db.Uuid
+  locationId  String             @db.Uuid
+  sku         String             @db.VarChar(64)
+  name        String             @db.VarChar(160)
+  description String?            @db.VarChar(1000)
+  imageUrl    String?            @db.VarChar(2048)
+  category    ConcessionCategory
+  amountMinor Int
+  currency    String             @db.VarChar(3)
+  isAvailable Boolean            @default(false)
+  stockLimit  Int?
+  createdAt   DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime           @updatedAt @db.Timestamptz(6)
+  location    Location           @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  cartItems   CartItem[]
+  bookingLines BookingLine[]
+  reservations ConcessionReservation[]
+
+  @@unique([locationId, sku])
+  @@index([locationId, isAvailable, category])
+}
+
+model Cart {
+  id            String     @id @default(uuid()) @db.Uuid
+  userId        String?    @db.Uuid
+  guestTokenHash String?   @db.VarChar(64)
+  showtimeId    String     @db.Uuid
+  quantity      Int
+  promotionCode String?    @db.VarChar(32)
+  version       Int        @default(1)
+  expiresAt     DateTime   @db.Timestamptz(6)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @db.Timestamptz(6)
+  user          User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  showtime      Showtime   @relation(fields: [showtimeId], references: [id], onDelete: Restrict)
+  items         CartItem[]
+  booking       Booking?
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model CartItem {
+  cartId           String         @db.Uuid
+  concessionItemId String         @db.Uuid
+  quantity         Int
+  cart             Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  concessionItem   ConcessionItem @relation(fields: [concessionItemId], references: [id], onDelete: Restrict)
+
+  @@id([cartId, concessionItemId])
 }
 
 model Screen {
@@ -627,6 +690,7 @@ model Showtime {
   promotions          PromotionShowtime[]
   holds               SeatHold[]
   bookings            Booking[]
+  carts               Cart[]
 
   @@index([locationId, startsAt, status])
   @@index([screenId, startsAt])
@@ -737,10 +801,52 @@ model Booking {
   seats              BookingSeat[]
   payments           Payment[]
   tickets            Ticket[]
+  cartId             String?       @unique @db.Uuid
+  cart               Cart?         @relation(fields: [cartId], references: [id], onDelete: Restrict)
+  lines              BookingLine[]
+  concessionPickup   ConcessionPickup?
+  concessionReservations ConcessionReservation[]
 
   @@index([showtimeId, status])
   @@index([email, createdAt])
   @@index([expiresAt, status])
+}
+
+model BookingLine {
+  id              String          @id @default(uuid()) @db.Uuid
+  bookingId       String          @db.Uuid
+  concessionId    String?         @db.Uuid
+  kind            String          @db.VarChar(16)
+  name            String          @db.VarChar(160)
+  quantity        Int
+  unitAmountMinor Int
+  totalMinor      Int
+  currency        String          @db.VarChar(3)
+  booking         Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  concession      ConcessionItem? @relation(fields: [concessionId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+}
+
+model ConcessionPickup {
+  id          String    @id @default(uuid()) @db.Uuid
+  bookingId   String    @unique @db.Uuid
+  reference   String    @unique @db.VarChar(32)
+  status      String    @default("PENDING") @db.VarChar(16)
+  collectedAt DateTime? @db.Timestamptz(6)
+  booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+}
+
+model ConcessionReservation {
+  bookingId        String        @db.Uuid
+  concessionItemId String        @db.Uuid
+  quantity         Int
+  status           String        @default("HELD") @db.VarChar(16)
+  booking          Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  concessionItem   ConcessionItem @relation(fields: [concessionItemId], references: [id], onDelete: Restrict)
+
+  @@id([bookingId, concessionItemId])
+  @@index([concessionItemId, status])
 }
 
 model BookingSeat {
