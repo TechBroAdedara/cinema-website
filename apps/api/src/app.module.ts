@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { EmailModule } from './notifications/email.module';
 import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { BannersModule } from './banners/banners.module';
@@ -29,6 +30,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
       load: [configuration],
     }),
     DatabaseModule,
+    EmailModule,
     RedisModule,
     UsersModule,
     AuthModule,
