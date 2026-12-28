@@ -1,7 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/api';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/api";
 
-export interface HoldResponse { id: string; expiresAt: string; guestToken?: string }
+export interface HoldResponse {
+  id: string;
+  expiresAt: string;
+  guestToken?: string;
+}
 export interface BookingResponse {
   reference: string;
   status: string;
@@ -17,13 +21,22 @@ export interface BookingResponse {
 export function useHoldSeats(showtimeId: string) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (screeningSeatIds: string[]) => apiRequest<HoldResponse>(
-      `/public/showtimes/${encodeURIComponent(showtimeId)}/seat-holds`,
-      { method: 'POST', body: JSON.stringify({ screeningSeatIds }) },
-    ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['showtime-seats', showtimeId] }),
+    mutationFn: (screeningSeatIds: string[]) =>
+      apiRequest<HoldResponse>(
+        `/public/showtimes/${encodeURIComponent(showtimeId)}/seat-holds`,
+        { method: "POST", body: JSON.stringify({ screeningSeatIds }) },
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: ["showtime-seats", showtimeId],
+      }),
   });
-  return { holdSeats: mutation.mutateAsync, hold: mutation.data ?? null, isPending: mutation.isPending, error: mutation.error };
+  return {
+    holdSeats: mutation.mutateAsync,
+    hold: mutation.data ?? null,
+    isPending: mutation.isPending,
+    error: mutation.error,
+  };
 }
 
 export interface CreateBookingInput {
@@ -39,11 +52,17 @@ export interface CreateBookingInput {
 
 export function useCreateBooking() {
   const mutation = useMutation({
-    mutationFn: ({ idempotencyKey, ...booking }: CreateBookingInput) => apiRequest<BookingResponse>('/public/bookings', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': idempotencyKey },
-      body: JSON.stringify(booking),
-    }),
+    mutationFn: ({ idempotencyKey, ...booking }: CreateBookingInput) =>
+      apiRequest<BookingResponse>("/public/bookings", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify(booking),
+      }),
   });
-  return { createBooking: mutation.mutateAsync, booking: mutation.data ?? null, isPending: mutation.isPending, error: mutation.error };
+  return {
+    createBooking: mutation.mutateAsync,
+    booking: mutation.data ?? null,
+    isPending: mutation.isPending,
+    error: mutation.error,
+  };
 }

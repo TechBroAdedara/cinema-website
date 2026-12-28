@@ -18,7 +18,7 @@ export interface MovieSummary {
   releaseDate: string | null;
   ageClassification: string | null;
   language: string;
-  status: 'DRAFT' | 'COMING_SOON' | 'NOW_SHOWING' | 'ARCHIVED';
+  status: "DRAFT" | "COMING_SOON" | "NOW_SHOWING" | "ARCHIVED";
   isFeatured: boolean;
   genres: { genre: GenreSummary }[];
 }
@@ -48,8 +48,11 @@ export interface ShowtimeSummary {
   endsAt: string;
   availableSeats: number;
   availableTickets: number;
-  movie: Pick<MovieSummary, 'id' | 'title' | 'slug'>;
-  location: Pick<CinemaLocation, 'id' | 'name' | 'city' | 'currency' | 'timezone'>;
+  movie: Pick<MovieSummary, "id" | "title" | "slug">;
+  location: Pick<
+    CinemaLocation,
+    "id" | "name" | "city" | "currency" | "timezone"
+  >;
   screen: { name: string; number: number; type: string };
   prices: { seatCategory: string; amountMinor: number; currency: string }[];
 }
@@ -65,7 +68,7 @@ export interface BannerSummary {
 export interface PromotionSummary {
   id: string;
   name: string;
-  type: 'PERCENTAGE' | 'FIXED';
+  type: "PERCENTAGE" | "FIXED";
   value: number;
   currency: string;
   startsAt: string;

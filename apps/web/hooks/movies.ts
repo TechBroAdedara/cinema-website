@@ -24,7 +24,7 @@ export function useGetMovies() {
   const query = useQuery({
     queryKey: ["movies"],
     queryFn: () => getContent<MovieSummary>("/public/movies"),
-  });   
+  });
 
   return {
     movies: query.data ?? [],
@@ -37,7 +37,8 @@ export function useGetMovies() {
 export function useGetMovie(slug: string) {
   const query = useQuery({
     queryKey: ["movies", slug],
-    queryFn: () => apiRequest<MovieSummary>(`/public/movies/${encodeURIComponent(slug)}`),
+    queryFn: () =>
+      apiRequest<MovieSummary>(`/public/movies/${encodeURIComponent(slug)}`),
     enabled: Boolean(slug),
   });
 

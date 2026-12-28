@@ -21,7 +21,10 @@ interface HeroBannerProps {
   loading?: boolean;
 }
 
-function toSlides(movies: MovieSummary[], banners: BannerSummary[]): HeroSlide[] {
+function toSlides(
+  movies: MovieSummary[],
+  banners: BannerSummary[],
+): HeroSlide[] {
   if (banners.length) {
     return banners
       .filter((banner) => banner.desktopImageUrl)
@@ -45,10 +48,16 @@ function toSlides(movies: MovieSummary[], banners: BannerSummary[]): HeroSlide[]
   }));
 }
 
-export default function HeroBanner({ movies, banners = [], loading = false }: HeroBannerProps) {
+export default function HeroBanner({
+  movies,
+  banners = [],
+  loading = false,
+}: HeroBannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const slides = toSlides(movies, banners);
-  const active = slides.length ? slides[Math.min(activeIndex, slides.length - 1)] : null;
+  const active = slides.length
+    ? slides[Math.min(activeIndex, slides.length - 1)]
+    : null;
 
   useEffect(() => {
     if (slides.length <= 1) return;
@@ -194,7 +203,9 @@ export default function HeroBanner({ movies, banners = [], loading = false }: He
             {slides.length > 1 ? (
               <button
                 type="button"
-                onClick={() => setActiveIndex((current) => (current + 1) % slides.length)}
+                onClick={() =>
+                  setActiveIndex((current) => (current + 1) % slides.length)
+                }
                 className="
                   transition hover:bg-white/10
                   px-7 py-3
@@ -222,16 +233,20 @@ export default function HeroBanner({ movies, banners = [], loading = false }: He
                 type="button"
                 onClick={() => setActiveIndex(index)}
                 aria-label={`Show ${slide.title}`}
-                aria-current={Math.min(activeIndex, slides.length - 1) === index ? "true" : undefined}
+                aria-current={
+                  Math.min(activeIndex, slides.length - 1) === index
+                    ? "true"
+                    : undefined
+                }
                 className={`
                   duration-300
                   h-1
                   rounded-full
                   transition-all
                   ${
-                  Math.min(activeIndex, slides.length - 1) === index
-                  ? "w-12 bg-amber-400"
-                  : "w-5 bg-white/40 hover:bg-white/70"
+                    Math.min(activeIndex, slides.length - 1) === index
+                      ? "w-12 bg-amber-400"
+                      : "w-5 bg-white/40 hover:bg-white/70"
                   }
                 `}
               />

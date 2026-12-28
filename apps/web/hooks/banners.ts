@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/api';
-import type { BannerSummary } from '@/lib/types';
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/api";
+import type { BannerSummary } from "@/lib/types";
 
 export function useGetBanners(locationId?: string) {
-  const query = locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
+  const query = locationId
+    ? `?locationId=${encodeURIComponent(locationId)}`
+    : "";
   const result = useQuery({
-    queryKey: ['banners', locationId ?? 'all'],
+    queryKey: ["banners", locationId ?? "all"],
     queryFn: () => apiRequest<BannerSummary[]>(`/public/banners${query}`),
   });
 

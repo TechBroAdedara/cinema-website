@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { Button, Card, Field } from '@cinema/ui';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import type { FormEvent } from 'react';
-import { useLogin } from '@/hooks/auth';
+import { Button, Card, Field } from "@cinema/ui";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { FormEvent } from "react";
+import { useLogin } from "@/hooks/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,13 +16,17 @@ export default function LoginPage() {
 
     try {
       await login({
-        email: String(form.get('email') ?? ''),
-        password: String(form.get('password') ?? ''),
+        email: String(form.get("email") ?? ""),
+        password: String(form.get("password") ?? ""),
       });
-      const next = new URLSearchParams(window.location.search).get('next');
-      router.push(next?.startsWith('/') && !next.startsWith('//') ? next : '/account');
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(
+        next?.startsWith("/") && !next.startsWith("//") ? next : "/account",
+      );
       router.refresh();
-    } catch { /* The mutation error is shown below. */ }
+    } catch {
+      /* The mutation error is shown below. */
+    }
   }
 
   return (
@@ -31,12 +35,30 @@ export default function LoginPage() {
         <span className="eyebrow">Welcome back</span>
         <h1>Sign in</h1>
         <p className="site-nav">Sign in to see your account and tickets.</p>
-        {error ? <div className="hc-alert hc-alert--error">{error instanceof Error ? error.message : 'Unable to sign in'}</div> : null}
+        {error ? (
+          <div className="hc-alert hc-alert--error">
+            {error instanceof Error ? error.message : "Unable to sign in"}
+          </div>
+        ) : null}
         <form onSubmit={onSubmit}>
-          <Field id="email" label="Email address" name="email" type="email" autoComplete="email" required />
-          <Field id="password" label="Password" name="password" type="password" autoComplete="current-password" required />
+          <Field
+            id="email"
+            label="Email address"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+          />
+          <Field
+            id="password"
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
           <Button type="submit" disabled={isPending}>
-            {isPending ? 'Signing in…' : 'Sign in'}
+            {isPending ? "Signing in…" : "Sign in"}
           </Button>
         </form>
         <div className="auth-links">

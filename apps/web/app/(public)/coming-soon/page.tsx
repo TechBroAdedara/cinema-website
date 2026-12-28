@@ -1,4 +1,4 @@
-import { MovieListingPage } from '@/components/movie-listing-page';
+import { MovieListingPage } from "@/components/movie-listing-page";
 
 export default function ComingSoonPage() {
   return <MovieListingPage kind="soon" />;

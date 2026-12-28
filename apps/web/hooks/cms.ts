@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/api';
-import type { CmsPageSummary } from '@/lib/types';
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/api";
+import type { CmsPageSummary } from "@/lib/types";
 
 export interface CmsNavPage {
   slug: string;
@@ -9,8 +9,8 @@ export interface CmsNavPage {
 
 export function useGetCmsPages() {
   const query = useQuery({
-    queryKey: ['cms-nav-pages'],
-    queryFn: () => apiRequest<CmsNavPage[]>('/public/pages'),
+    queryKey: ["cms-nav-pages"],
+    queryFn: () => apiRequest<CmsNavPage[]>("/public/pages"),
   });
 
   return { pages: query.data ?? [], isLoading: query.isLoading };
@@ -18,8 +18,9 @@ export function useGetCmsPages() {
 
 export function useGetCmsPage(slug: string) {
   const query = useQuery({
-    queryKey: ['cms-pages', slug],
-    queryFn: () => apiRequest<CmsPageSummary>(`/public/pages/${encodeURIComponent(slug)}`),
+    queryKey: ["cms-pages", slug],
+    queryFn: () =>
+      apiRequest<CmsPageSummary>(`/public/pages/${encodeURIComponent(slug)}`),
     enabled: Boolean(slug),
   });
 

@@ -14,11 +14,7 @@ export const metadata: Metadata = {
     "Find your next favourite film, explore Heritage Cinema locations, and plan a night out at the movies.",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
