@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --hc-color-bg: #08090c;
   --hc-color-surface: #12141a;
   --hc-color-surface-raised: #1a1d25;
@@ -160,8 +161,36 @@ textarea {
   color: var(--hc-color-muted);
 }
 
+.hc-skeleton {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-radius: var(--hc-radius-sm);
+  display: block;
+  min-height: 0.85rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.hc-skeleton::after {
+  animation: hc-skeleton-shimmer 1.6s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  content: '';
+  inset: 0;
+  position: absolute;
+  transform: translateX(-100%);
+}
+
+@keyframes hc-skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition-duration: 0.01ms !important;
+  }
+
+  .hc-skeleton::after {
+    animation: none;
   }
 }
