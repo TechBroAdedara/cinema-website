@@ -302,6 +302,11 @@ select option:focus {
 .movie-story strong { color: #fff; }
 .screening-panel { border-left: 1px solid var(--hc-color-border); padding-left: 2.5rem; }
 .screening-panel h2 { margin-bottom: 1.3rem; }
+.showtime-day-groups { display: grid; gap: 1.5rem; }
+.showtime-day-group + .showtime-day-group { border-top: 1px solid var(--hc-color-border); margin-top: .5rem; padding-top: 1.5rem; }
+.showtime-day-bar { align-items: baseline; background: linear-gradient(90deg, rgb(226 176 74 / 14%), transparent 65%), var(--hc-color-surface-raised); border: 1px solid var(--hc-color-border); border-left: 3px solid var(--hc-color-accent); border-radius: var(--hc-radius-sm); display: flex; flex-wrap: wrap; gap: .25rem .65rem; margin-bottom: .8rem; padding: .7rem .9rem; }
+.showtime-day-bar__weekday { color: var(--hc-color-accent-strong); font-size: .95rem; font-weight: 700; letter-spacing: .01em; }
+.showtime-day-bar__date { color: var(--hc-color-muted); font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .showtime-grid { display: grid; gap: .7rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .showtime-option { background: var(--hc-color-surface); border: 1px solid var(--hc-color-border); border-radius: var(--hc-radius-sm); display: grid; gap: .35rem; padding: .95rem; }
 .showtime-option:hover { border-color: var(--hc-color-accent); }

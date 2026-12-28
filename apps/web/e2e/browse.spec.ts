@@ -203,4 +203,53 @@ test.describe('Phase 5 two-location browse and booking journey', () => {
       }
     }
   });
+
+  test('movie detail screenings are grouped by weekday with horizontal day bars', async ({ page }) => {
+    interface ShowtimeDetail {
+      id: string;
+      availableTickets: number;
+      startsAt: string;
+      movie: { id: string; slug: string };
+      location: { timezone: string };
+    }
+    const showtimes = await apiData(page.request, '/public/showtimes') as ShowtimeDetail[];
+    const first = showtimes.find((item) => item.availableTickets > 0)!;
+    expect(first).toBeDefined();
+    const nextDay = new Date(new Date(first.startsAt).getTime() + 24 * 60 * 60 * 1000).toISOString();
+    const augmented = [
+      ...showtimes.filter((item) => item.movie.id === first.movie.id),
+      { ...first, id: `${first.id}-nextday`, startsAt: nextDay },
+    ];
+
+    await page.route('**/api/v1/public/showtimes*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('movieId') === first.movie.id) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, data: augmented }),
+        });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.goto(`/movies/${first.movie.slug}`);
+    const bars = page.locator('.showtime-day-bar');
+    await expect(bars).toHaveCount(2);
+    const expectedLabels = [first.startsAt, nextDay].map((value) =>
+      new Intl.DateTimeFormat('en-NG', {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+        timeZone: first.location.timezone,
+      }).format(new Date(value)),
+    );
+    await expect(bars.nth(0)).toHaveText(expectedLabels[0]);
+    await expect(bars.nth(1)).toHaveText(expectedLabels[1]);
+    const groups = page.locator('.showtime-day-group');
+    await expect(groups.nth(0).locator('.showtime-option')).toHaveCount(1);
+    await expect(groups.nth(1).locator('.showtime-option')).toHaveCount(1);
+    await expect(page.locator('.showtime-day-group + .showtime-day-group')).toHaveCount(1);
+  });
 });
