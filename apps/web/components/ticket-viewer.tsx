@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import { TicketQr } from "./ticket-qr";
+import { TicketCardsSkeleton } from "./skeletons";
 
 interface Ticket {
 	id: string;
@@ -27,7 +28,8 @@ export function TicketViewer() {
 	const [reference, setReference] = useState(params.get("booking") ?? "");
 	const [tickets, setTickets] = useState<Ticket[]>([]);
 	const [message, setMessage] = useState("");
-	const [loading, setLoading] = useState(false);
+	const [loading, setLoading] = useState(() => Boolean(params.get("booking")));
+	const [refundBusy, setRefundBusy] = useState(false);
 	const [refundBooking, setRefundBooking] = useState("");
 	const [reason, setReason] = useState("");
 
@@ -58,7 +60,7 @@ export function TicketViewer() {
 	}
 
 	async function requestRefund() {
-		setLoading(true);
+		setRefundBusy(true);
 		try {
 			const token = sessionStorage.getItem(`booking:${refundBooking}`);
 			await apiRequest(
@@ -77,7 +79,7 @@ export function TicketViewer() {
 				error instanceof Error ? error.message : "Refund request failed.",
 			);
 		} finally {
-			setLoading(false);
+			setRefundBusy(false);
 		}
 	}
 
@@ -164,7 +166,8 @@ export function TicketViewer() {
 				</form>
 				{message && <p role="status">{message}</p>}
 			</section>
-			{tickets.map((ticket) => {
+			{loading && <TicketCardsSkeleton />}
+			{!loading && tickets.map((ticket) => {
 				const show = ticket.booking.showtime;
 				return (
 					<article
@@ -233,14 +236,14 @@ export function TicketViewer() {
 							/>
 						</label>
 						<button
-							disabled={loading}
+							disabled={refundBusy}
 							className="
 								hc-button hc-button--primary
 							"
 						>
 							Submit request
 						</button>
-						<button type="button" onClick={() => setRefundBooking("")}>
+						<button type="button" disabled={refundBusy} onClick={() => setRefundBooking("")}>
 							Cancel
 						</button>
 					</form>

@@ -3,16 +3,21 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
+import { PaymentStatusSkeleton } from "./skeletons";
 
 export function PaymentReturn() {
-	const [message, setMessage] = useState("Checking your payment…");
+	const [message, setMessage] = useState("");
+	const [checking, setChecking] = useState(true);
 	const [booking, setBooking] = useState("");
 	const [retry, setRetry] = useState(0);
 	useEffect(() => {
 		const params = new URLSearchParams(window.location.search);
 		const bookingRef = params.get("booking");
+		setChecking(true);
+		setBooking("");
 		if (!bookingRef) {
 			setMessage("Booking details are missing.");
+			setChecking(false);
 			return;
 		}
 		const token = sessionStorage.getItem(`booking:${bookingRef}`);
@@ -31,6 +36,7 @@ export function PaymentReturn() {
 					{ headers: token ? { "X-Guest-Token": token } : {} },
 				);
 				if (!active) return;
+				setChecking(false);
 				if (result.confirmation === "CONFIRMED") {
 					setMessage("Your booking is confirmed.");
 					setBooking(result.bookingReference);
@@ -52,15 +58,16 @@ export function PaymentReturn() {
 					else setMessage("Payment is still pending. Check again shortly.");
 				}
 			} catch (error) {
-				if (active)
+				if (active) {
+					setChecking(false);
 					setMessage(
 						error instanceof Error
 							? error.message
 							: "Unable to retrieve payment status.",
 					);
+				}
 			}
 		}
-		setBooking("");
 		void loadStatus();
 		return () => {
 			active = false;
@@ -74,8 +81,8 @@ export function PaymentReturn() {
 			"
 		>
 			<h1>Payment status</h1>
-			<p>{message}</p>
-			{booking && (
+			{checking ? <PaymentStatusSkeleton /> : <p>{message}</p>}
+			{!checking && booking && (
 				<Link
 					href={`/tickets?booking=${encodeURIComponent(booking)}`}
 					className="

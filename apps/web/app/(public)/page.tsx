@@ -4,12 +4,13 @@ import HeroBanner from "@/components/hero-banner";
 import { useCinemaLocation } from "@/components/location-context";
 import { MovieCard } from "@/components/movie-card";
 import { OfferStrip } from "@/components/offer-strip";
+import { MovieGridSkeleton } from "@/components/skeletons";
 import { useGetBanners } from "@/hooks/banners";
 import { useGetMovies } from "@/hooks/movies";
 
 export default function HomePage() {
 	const { selectedLocation } = useCinemaLocation();
-	const { banners } = useGetBanners(selectedLocation?.id);
+	const { banners, isLoading: bannersLoading } = useGetBanners(selectedLocation?.id);
 	const { movies, isLoading } = useGetMovies();
 	const nowShowing = movies.filter((movie) => movie.status === "NOW_SHOWING");
 	const comingSoon = movies.filter((movie) => movie.status === "COMING_SOON");
@@ -26,7 +27,7 @@ export default function HomePage() {
 					h-[90vh]
 				"
 			>
-				<HeroBanner movies={movies} banners={banners} />
+				<HeroBanner movies={movies} banners={banners} loading={isLoading || bannersLoading} />
 			</section>
 			<section
 				className="
@@ -76,13 +77,7 @@ export default function HomePage() {
 						</Link>
 					</div>
 					{isLoading ? (
-						<div
-							className="
-								empty-state
-							"
-						>
-							Loading films…
-						</div>
+						<MovieGridSkeleton count={4} home />
 					) : nowShowing.length ? (
 						<div
 							className="
@@ -154,13 +149,7 @@ export default function HomePage() {
 						</Link>
 					</div>
 					{isLoading ? (
-						<div
-							className="
-								empty-state
-							"
-						>
-							Loading upcoming releases…
-						</div>
+						<MovieGridSkeleton count={4} home />
 					) : comingSoon.length ? (
 						<div
 							className="

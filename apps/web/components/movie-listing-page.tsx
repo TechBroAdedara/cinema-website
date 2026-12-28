@@ -1,6 +1,7 @@
 'use client';
 
 import { MovieCatalogue } from '@/components/movie-catalogue';
+import { MovieCatalogueSkeleton } from '@/components/skeletons';
 import { useGetMovies } from '@/hooks/movies';
 
 const content = {
@@ -14,6 +15,6 @@ export function MovieListingPage({ kind }: { kind: keyof typeof content }) {
   const page = content[kind];
 
   return <main className="hc-container page-content"><div className="page-intro"><span className="eyebrow">{page.eyebrow}</span><h1>{page.title}</h1><p>{page.description}</p></div>
-    {isLoading ? <div className="empty-state">Loading movies…</div> : isError ? <div className="empty-state">Movies are temporarily unavailable. Please try again.</div> : <MovieCatalogue movies={movies} initialStatus={kind === 'now' ? 'NOW_SHOWING' : kind === 'soon' ? 'COMING_SOON' : 'ALL'} />}
+    {isLoading ? <MovieCatalogueSkeleton /> : isError ? <div className="empty-state">Movies are temporarily unavailable. Please try again.</div> : <MovieCatalogue movies={movies} initialStatus={kind === 'now' ? 'NOW_SHOWING' : kind === 'soon' ? 'COMING_SOON' : 'ALL'} />}
   </main>;
 }

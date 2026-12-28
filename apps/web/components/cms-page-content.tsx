@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useGetCmsPage } from '@/hooks/cms';
+import { CmsPageSkeleton } from './skeletons';
 
 function textContent(value: unknown): string[] {
   if (typeof value === 'string') return [value];
@@ -18,7 +19,7 @@ function textContent(value: unknown): string[] {
 
 export function CmsPageContent({ slug }: { slug: string }) {
   const { page, isLoading, isError } = useGetCmsPage(slug);
-  if (isLoading) return <main className="hc-container page-content"><div className="empty-state">Loading page…</div></main>;
+  if (isLoading) return <CmsPageSkeleton />;
   if (isError || !page) return <main className="hc-container page-content"><div className="empty-state">This page is unavailable.<p><Link href="/">Return to Heritage Cinema</Link></p></div></main>;
   const paragraphs = textContent(page.body).filter((part) => part.trim());
   return <main className="hc-container page-content cms-page"><div className="page-intro"><span className="eyebrow">Heritage Cinema</span><h1>{page.title}</h1></div><div className="cms-copy">{paragraphs.map((paragraph, index) => <p key={`${index}-${paragraph.slice(0, 24)}`}>{paragraph}</p>)}</div></main>;

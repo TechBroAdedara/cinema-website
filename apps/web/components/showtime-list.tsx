@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useGetShowtimes } from "@/hooks/showtimes";
 import type { ShowtimeSummary } from "@/lib/types";
 import { useCinemaLocation } from "./location-context";
+import { ShowtimeListSkeleton } from "./skeletons";
 
 function formatTime(value: string, timezone: string) {
 	return new Intl.DateTimeFormat("en-NG", {
@@ -45,7 +46,7 @@ export function ShowtimeList({
 	movieId?: string;
 	locationId?: string;
 }) {
-	const { locations, selectedLocation, setSelectedLocationId } =
+	const { locations, selectedLocation, isLocationsLoading, setSelectedLocationId } =
 		useCinemaLocation();
 	const activeLocation =
 		(locationId
@@ -66,7 +67,9 @@ export function ShowtimeList({
 			(a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
 		);
 
-	if (!activeLocation)
+	if (!activeLocation) {
+		if (isLocationsLoading || locationId)
+			return <ShowtimeListSkeleton grouped={Boolean(movieId)} />;
 		return (
 			<p
 				className="
@@ -76,16 +79,9 @@ export function ShowtimeList({
 				Choose a cinema to see showtimes.
 			</p>
 		);
+	}
 	if (isLoading)
-		return (
-			<p
-				className="
-					muted
-				"
-			>
-				Loading showtimes for {activeLocation.name}…
-			</p>
-		);
+		return <ShowtimeListSkeleton grouped={Boolean(movieId)} />;
 	if (isError)
 		return (
 			<p

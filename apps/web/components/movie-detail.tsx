@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { ShowtimeList } from '@/components/showtime-list';
+import { MovieDetailSkeleton } from '@/components/skeletons';
 import { useGetMovie } from '@/hooks/movies';
 
 export function MovieDetail({ slug }: { slug: string }) {
   const { movie, isLoading, isError } = useGetMovie(slug);
-  if (isLoading) return <main className="hc-container page-content"><div className="empty-state">Loading movie details…</div></main>;
+  if (isLoading) return <MovieDetailSkeleton />;
   if (isError || !movie) return <main className="hc-container page-content"><div className="empty-state">This movie could not be found.<p><Link href="/movies">Browse movies</Link></p></div></main>;
 
   return <main>

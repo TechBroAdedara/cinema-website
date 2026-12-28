@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ShowtimeList } from '@/components/showtime-list';
+import { CinemaDetailSkeleton } from '@/components/skeletons';
 import { useGetLocations } from '@/hooks/locations';
 
 export default function CinemaDetailPage() {
   const { branchCode } = useParams<{ branchCode: string }>();
   const { locations, isLoading, isError } = useGetLocations();
   const location = locations.find((item) => item.branchCode.toLowerCase() === branchCode.toLowerCase());
-  if (isLoading) return <main className="hc-container page-content"><div className="empty-state">Loading cinema details…</div></main>;
+  if (isLoading) return <CinemaDetailSkeleton />;
   if (isError || !location) return <main className="hc-container page-content"><div className="empty-state">This Heritage Cinema location could not be found.<p><Link href="/cinemas">Browse all locations</Link></p></div></main>;
 
   const destination = location.latitude && location.longitude ? `${location.latitude},${location.longitude}` : `${location.streetAddress}, ${location.city}, ${location.state}`;

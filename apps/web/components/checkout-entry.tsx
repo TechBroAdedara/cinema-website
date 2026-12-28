@@ -6,6 +6,7 @@ import { useGetCurrentUser } from '@/hooks/auth';
 import { useGetShowtimes } from '@/hooks/showtimes';
 import { apiRequest } from '@/lib/api';
 import { useCinemaLocation } from './location-context';
+import { CheckoutSkeleton } from './skeletons';
 
 interface Booking {
   reference: string;
@@ -65,7 +66,7 @@ export function CheckoutEntry({ showtimeId }: { showtimeId: string }) {
     finally { setBusy(false); }
   }
 
-  if (isLoading) return <div className="empty-state">Loading screening…</div>;
+  if (isLoading) return <CheckoutSkeleton />;
   if (!show || !price || (!booking && show.availableTickets < 1)) return <div className="empty-state"><p>{showError instanceof Error ? showError.message : 'This screening is unavailable.'}</p><Link href="/movies">Browse movies</Link></div>;
   if (selectedLocation && selectedLocation.id !== show.location.id) return <div className="empty-state">
     <strong>Change your cinema before checkout</strong>

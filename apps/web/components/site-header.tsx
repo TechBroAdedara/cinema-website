@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "@cinema/ui";
 import { useGetCurrentUser } from "@/hooks/auth";
 import { useCinemaLocation } from "./location-context";
 
@@ -26,7 +27,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 	const menuRef = useRef<HTMLDivElement>(null);
 	const { locations, selectedLocation, setSelectedLocationId } =
 		useCinemaLocation();
-	const { user } = useGetCurrentUser();
+	const { user, isLoading: userLoading } = useGetCurrentUser();
 	const accountName = user
 		? `${user.firstName} ${user.lastName}`.trim() || user.email
 		: "Account";
@@ -128,7 +129,11 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 						account-link
 					"
 				>
-					{accountName}
+					{userLoading && !user ? (
+						<Skeleton height={14} width={72} radius={999} className="inline-block align-middle" />
+					) : (
+						accountName
+					)}
 				</Link>
 				<Link
 					href="/movies"

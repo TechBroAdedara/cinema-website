@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { BannerSummary, MovieSummary } from "@/lib/types";
+import { HeroBannerSkeleton } from "./skeletons";
 
 interface HeroSlide {
   id: string;
@@ -17,6 +18,7 @@ interface HeroSlide {
 interface HeroBannerProps {
   movies: MovieSummary[];
   banners?: BannerSummary[];
+  loading?: boolean;
 }
 
 function toSlides(movies: MovieSummary[], banners: BannerSummary[]): HeroSlide[] {
@@ -43,7 +45,7 @@ function toSlides(movies: MovieSummary[], banners: BannerSummary[]): HeroSlide[]
   }));
 }
 
-export default function HeroBanner({ movies, banners = [] }: HeroBannerProps) {
+export default function HeroBanner({ movies, banners = [], loading = false }: HeroBannerProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const slides = toSlides(movies, banners);
   const active = slides.length ? slides[Math.min(activeIndex, slides.length - 1)] : null;
@@ -57,6 +59,8 @@ export default function HeroBanner({ movies, banners = [] }: HeroBannerProps) {
 
     return () => clearInterval(interval);
   }, [slides.length]);
+
+  if (!active && loading) return <HeroBannerSkeleton />;
 
   if (!active) {
     return (

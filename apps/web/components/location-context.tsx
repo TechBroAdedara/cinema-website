@@ -9,11 +9,12 @@ const STORAGE_KEY = 'heritage-cinema-location';
 const LocationContext = createContext<{
   locations: CinemaLocation[];
   selectedLocation: CinemaLocation | null;
+  isLocationsLoading: boolean;
   setSelectedLocationId: (id: string) => void;
-}>({ locations: [], selectedLocation: null, setSelectedLocationId: () => undefined });
+}>({ locations: [], selectedLocation: null, isLocationsLoading: true, setSelectedLocationId: () => undefined });
 
 export function LocationProvider({ children }: { children: ReactNode }) {
-  const { locations } = useGetLocations();
+  const { locations, isLoading } = useGetLocations();
   const [selectedId, setSelectedId] = useState('');
 
   useEffect(() => {
@@ -38,8 +39,9 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({
     locations,
     selectedLocation: locations.find((location) => location.id === selectedId) ?? null,
+    isLocationsLoading: isLoading,
     setSelectedLocationId,
-  }), [locations, selectedId, setSelectedLocationId]);
+  }), [locations, selectedId, isLoading, setSelectedLocationId]);
 
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;
 }
