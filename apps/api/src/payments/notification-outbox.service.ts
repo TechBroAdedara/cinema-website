@@ -1,16 +1,28 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../database/prisma.service';
+import { EmailService } from '../notifications/email.service';
+import {
+  bookingConfirmationEmail,
+  type ConfirmationBooking,
+  type ConfirmationTicket,
+} from '../notifications/email-templates';
+import { TicketTokenService } from '../tickets/ticket-token.service';
 
 @Injectable()
 export class NotificationOutboxService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
 
-  constructor(private readonly prisma: PrismaService, private readonly config: ConfigService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+    private readonly email: EmailService,
+    private readonly tokens: TicketTokenService,
+  ) {}
 
   onModuleInit() {
-    if (this.config.get<string>('notifications.emailApiKey') && process.env.EMAIL_FROM) {
+    if (this.config.get<string>('notifications.emailApiKey') && this.config.get<string>('notifications.emailFrom')) {
       this.timer = setInterval(() => void this.runOnce(), 10_000);
       this.timer.unref?.();
     }
@@ -35,21 +47,52 @@ export class NotificationOutboxService implements OnModuleInit, OnModuleDestroy 
       });
       if (!event) return;
       try {
-        const booking = await this.prisma.booking.findUniqueOrThrow({ where: { id: event.aggregateId }, include: { seats: true } });
-        const apiKey = this.config.getOrThrow<string>('notifications.emailApiKey');
-        const from = process.env.EMAIL_FROM;
-        if (!from) throw new Error('EMAIL_FROM is required');
-        const response = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': event.id },
-          body: JSON.stringify({
-            from, to: [booking.email], subject: 'Your cinema booking is confirmed',
-            text: `Booking ${booking.reference} is confirmed. View your tickets at ${this.config.getOrThrow<string>('app.url')}/tickets?booking=${encodeURIComponent(booking.reference)}. If you checked out as a guest, return to the browser used to book.`,
-          }),
-          signal: AbortSignal.timeout(15_000),
+        const booking = await this.prisma.booking.findUniqueOrThrow({
+          where: { id: event.aggregateId },
+          include: {
+            seats: true,
+            tickets: { orderBy: { createdAt: 'asc' } },
+            showtime: { include: { movie: true, location: true, screen: true } },
+          },
         });
-        if (!response.ok) throw new Error('Email delivery failed');
-        const receipt = await response.json() as { id?: string };
+        const appUrl = this.config.getOrThrow<string>('app.url');
+        const showtime = booking.showtime;
+        const confirmationBooking: ConfirmationBooking = {
+          reference: booking.reference,
+          firstName: booking.firstName,
+          quantity: booking.quantity,
+          totalMinor: booking.totalMinor,
+          currency: booking.currency,
+          movieTitle: showtime.movie.title,
+          locationName: showtime.location.name,
+          locationTimezone: showtime.location.timezone,
+          screenName: showtime.screen.name,
+          startsAt: showtime.startsAt,
+        };
+        const confirmationTickets: ConfirmationTicket[] = booking.tickets.map((ticket, index) => {
+          const seat = booking.seats[index];
+          return {
+            reference: ticket.reference,
+            qrToken: ticket.tokenNonce ? this.tokens.issue(ticket.tokenNonce) : null,
+            seat: seat
+              ? { rowLabel: seat.rowLabel, seatNumber: seat.seatNumber, category: seat.category }
+              : null,
+          };
+        });
+        const content = bookingConfirmationEmail({
+          booking: confirmationBooking,
+          tickets: confirmationTickets,
+          ticketsUrl: `${appUrl}/tickets?booking=${encodeURIComponent(booking.reference)}`,
+          siteUrl: appUrl,
+        });
+        const receipt = await this.email.send({
+          to: booking.email,
+          subject: content.subject,
+          html: content.html,
+          text: content.text,
+          attachments: content.attachments,
+          idempotencyKey: event.id,
+        });
         await this.prisma.$transaction([
           this.prisma.notification.upsert({
             where: { id: event.id },

@@ -10,6 +10,8 @@ import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser, AuthTokens } from '@cinema/shared-types';
 import jwt from 'jsonwebtoken';
 import { PrismaService } from '../database/prisma.service';
+import { EmailService } from '../notifications/email.service';
+import { verificationCodeEmail } from '../notifications/email-templates';
 import { randomInt } from 'node:crypto';
 import { addDays, hashPassword, hashToken, newOpaqueToken, verifyPassword } from './token.util';
 import type { RegisterResult, RequestMetadata } from './auth-service.interface';
@@ -35,6 +37,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly email: EmailService,
   ) {}
 
   async requestEmailVerification(email: string): Promise<{ message: string; devCode?: string }> {
@@ -382,22 +385,11 @@ export class AuthService {
       return;
     }
 
-    const url = `${this.config.getOrThrow<string>('app.url')}/auth/register?email=${encodeURIComponent(email)}`;
+    const siteUrl = this.config.getOrThrow<string>('app.url');
+    const url = `${siteUrl}/auth/register?email=${encodeURIComponent(email)}`;
+    const content = verificationCodeEmail({ code, registerUrl: url, siteUrl });
     try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from,
-          to: [email],
-          subject: 'Verify your email address',
-          text: `Your 6-digit verification code is ${code}.\n\nEnter it on ${url} to create your account. This code expires in 15 minutes.`,
-        }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!response.ok) {
-        throw new Error('Email delivery failed');
-      }
+      await this.email.send({ to: email, subject: content.subject, html: content.html, text: content.text });
     } catch {
       if (nodeEnv === 'production') {
         throw new ServiceUnavailableException({

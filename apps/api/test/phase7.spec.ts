@@ -5,6 +5,7 @@ import { TicketsService } from '../src/tickets/tickets.service';
 import { TicketTokenService } from '../src/tickets/ticket-token.service';
 import { NotificationOutboxService } from '../src/payments/notification-outbox.service';
 import type { ConfigService } from '@nestjs/config';
+import type { EmailService } from '../src/notifications/email.service';
 
 const tokenConfig = { get: () => undefined, getOrThrow: () => 'test_ticket_qr_secret_1234567890' } as unknown as ConfigService;
 const tokenService = new TicketTokenService(tokenConfig);
@@ -110,7 +111,9 @@ it('schedules a notification retry after delivery fails', async () => {
   process.env.EMAIL_FROM = 'test@example.com';
   const fetchMock = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Unavailable'));
   try {
-    await new NotificationOutboxService(prisma, config).runOnce();
+    const email = { send: jest.fn().mockRejectedValue(new Error('Unavailable')) } as unknown as EmailService;
+    const tokens = { issue: jest.fn().mockReturnValue('nonce.mac12345678') } as unknown as TicketTokenService;
+    await new NotificationOutboxService(prisma, config, email, tokens).runOnce();
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'FAILED', nextAttemptAt: expect.any(Date) }) }));
   } finally {
     fetchMock.mockRestore();
