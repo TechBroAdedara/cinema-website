@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import { TicketQr } from "./ticket-qr";
 import { TicketCardsSkeleton } from "./skeletons";
+import { useGetCurrentUser } from "@/hooks/auth";
 
 interface Ticket {
 	id: string;
@@ -32,6 +33,7 @@ export function TicketViewer() {
 	const [refundBusy, setRefundBusy] = useState(false);
 	const [refundBooking, setRefundBooking] = useState("");
 	const [reason, setReason] = useState("");
+	const { user } = useGetCurrentUser();
 
 	async function load(booking?: string) {
 		setLoading(true);
@@ -125,14 +127,16 @@ export function TicketViewer() {
 					>
 						Load account tickets
 					</button>
-					<Link
-						href="/auth/login?next=%2Ftickets"
-						className="
-							text-link
-						"
-					>
-						Sign in
-					</Link>
+					{!user && (
+						<Link
+							href="/auth/login?next=%2Ftickets"
+							className="
+								text-link
+							"
+						>
+							Sign in
+						</Link>
+					)}
 				</div>
 				<form
 					onSubmit={(event) => {
@@ -167,51 +171,76 @@ export function TicketViewer() {
 				{message && <p role="status">{message}</p>}
 			</section>
 			{loading && <TicketCardsSkeleton />}
-			{!loading && tickets.map((ticket) => {
-				const show = ticket.booking.showtime;
-				return (
-					<article
-						key={ticket.id}
-						className="
-							account-panel ticket-card
-						"
-					>
-						<div className="ticket-card__details">
-							<span className="ticket-card__eyebrow">Admission ticket · {ticket.status}</span>
-							<h2>{show.movie.title}</h2>
-							<p>
-								{show.location.name} · {show.screen.name}
-							</p>
-							<p>
-								{new Intl.DateTimeFormat("en-NG", {
-									dateStyle: "full",
-									timeStyle: "short",
-									timeZone: show.location.timezone,
-								}).format(new Date(show.startsAt))}
-							</p>
-							<p>General admission · {ticket.reference}</p>
-							{ticket.status === "VALID" && (
-								<div className="ticket-card__actions">
-									<button
-										onClick={() => setRefundBooking(ticket.booking.reference)}
+			{!loading &&
+				tickets.map((ticket) => {
+					const show = ticket.booking.showtime;
+					return (
+						<article
+							key={ticket.id}
+							className="
+								account-panel ticket-card
+							"
+						>
+							<div
+								className="
+									ticket-card__details
+								"
+							>
+								<span
+									className="
+										ticket-card__eyebrow
+									"
+								>
+									Admission ticket · {ticket.status}
+								</span>
+								<h2>{show.movie.title}</h2>
+								<p>
+									{show.location.name} · {show.screen.name}
+								</p>
+								<p>
+									{new Intl.DateTimeFormat("en-NG", {
+										dateStyle: "full",
+										timeStyle: "short",
+										timeZone: show.location.timezone,
+									}).format(new Date(show.startsAt))}
+								</p>
+								<p>General admission · {ticket.reference}</p>
+								{ticket.status === "VALID" && (
+									<div
 										className="
-											hc-button hc-button--secondary
+											ticket-card__actions
 										"
 									>
-										Request booking refund
-									</button>
-								</div>
-							)}
-						</div>
-						<div className="ticket-card__stub">
-							{ticket.status === "VALID" ? (
-								<TicketQr reference={ticket.qrToken ?? ticket.reference} />
-							) : null}
-							<span className="ticket-card__reference">{ticket.reference}</span>
-						</div>
-					</article>
-				);
-			})}
+										<button
+											onClick={() => setRefundBooking(ticket.booking.reference)}
+											className="
+												hc-button hc-button--secondary
+											"
+										>
+											Request booking refund
+										</button>
+									</div>
+								)}
+							</div>
+							<div
+								className="
+									ticket-card__stub
+								"
+							>
+								{ticket.status === "VALID" ? (
+									<TicketQr reference={ticket.qrToken ?? ticket.reference} />
+								) : null}
+								<span
+									className="
+										ticket-card__reference
+									"
+								>
+									{ticket.reference}
+								</span>
+							</div>
+						</article>
+					);
+				})}
 			{refundBooking && (
 				<section
 					className="
@@ -250,7 +279,11 @@ export function TicketViewer() {
 						>
 							Submit request
 						</button>
-						<button type="button" disabled={refundBusy} onClick={() => setRefundBooking("")}>
+						<button
+							type="button"
+							disabled={refundBusy}
+							onClick={() => setRefundBooking("")}
+						>
 							Cancel
 						</button>
 					</form>
