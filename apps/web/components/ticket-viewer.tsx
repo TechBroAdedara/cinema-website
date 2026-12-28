@@ -92,6 +92,12 @@ export function TicketViewer() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [params]);
 
+	useEffect(() => {
+		if (user && !loading) void load();
+		// Load the user's tickets if logged in.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [user, loading]);
+
 	return (
 		<>
 			<div
@@ -132,8 +138,8 @@ export function TicketViewer() {
 							<Link
 								href="/auth/login?next=%2Ftickets"
 								className="
-								text-link
-							"
+									text-link
+								"
 							>
 								Sign in
 							</Link>
