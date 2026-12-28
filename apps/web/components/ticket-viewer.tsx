@@ -34,6 +34,7 @@ export function TicketViewer() {
 	const [refundBooking, setRefundBooking] = useState("");
 	const [reason, setReason] = useState("");
 	const { user, isLoading: userLoading } = useGetCurrentUser();
+	const booking = params.get("booking");
 
 	async function load(booking?: string) {
 		setLoading(true);
@@ -86,17 +87,16 @@ export function TicketViewer() {
 	}
 
 	useEffect(() => {
-		const booking = params.get("booking");
 		if (booking) void load(booking);
 		// Load the booking supplied in the payment return URL.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [params]);
+	}, [params, booking]);
 
 	useEffect(() => {
-		if (user) void load();
+		if (user && !booking) void load();
 		// Load the user's tickets if logged in.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [user]);
+	}, [user, booking]);
 
 	return (
 		<>
