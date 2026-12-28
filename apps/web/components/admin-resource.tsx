@@ -1,17 +1,38 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useAdmin } from './admin-context';
-import { AdminDialog, AdminState, useAdminQuery } from './admin-ui';
-import { apiRequest } from '@/lib/api';
+import { useState } from "react";
+import { useAdmin } from "./admin-context";
+import { AdminDialog, AdminState, useAdminQuery } from "./admin-ui";
+import { apiRequest } from "@/lib/api";
 
 export type Field = {
-  key: string; label: string; type?: 'text' | 'number' | 'textarea' | 'json' | 'boolean' | 'datetime' | 'select' | 'image' | 'multi' | 'price';
-  required?: boolean; options?: { value: string; label: string }[]; source?: string; initial?: unknown;
+  key: string;
+  label: string;
+  type?:
+    | "text"
+    | "number"
+    | "textarea"
+    | "json"
+    | "boolean"
+    | "datetime"
+    | "select"
+    | "image"
+    | "multi"
+    | "price";
+  required?: boolean;
+  options?: { value: string; label: string }[];
+  source?: string;
+  initial?: unknown;
 };
 export type Resource = {
-  title: string; path: string; permission: string; nameKey: string; fields: Field[];
-  createPath?: string; locationScoped?: boolean; deletable?: boolean;
+  title: string;
+  path: string;
+  permission: string;
+  nameKey: string;
+  fields: Field[];
+  createPath?: string;
+  locationScoped?: boolean;
+  deletable?: boolean;
   managePermission?: string;
   statusPath?: string;
 };
@@ -28,177 +49,531 @@ function labelOf(row: Row) {
 
 export function AdminResource({ resource }: { resource: Resource }) {
   const { locationId, can, notify } = useAdmin();
-  const [editing, setEditing] = useState<Row | 'new' | null>(null);
+  const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [search, setSearch] = useState('');
-  const [error, setError] = useState('');
-  const scope = resource.locationScoped && locationId ? `?locationId=${encodeURIComponent(locationId)}` : '';
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const scope =
+    resource.locationScoped && locationId
+      ? `?locationId=${encodeURIComponent(locationId)}`
+      : "";
   const list = useAdminQuery<Row[]>(resource.path + scope);
-  const movies = useAdminQuery<Row[]>(resource.fields.some((f) => f.source === '/movies') ? '/movies' : null);
-  const genres = useAdminQuery<Row[]>(resource.fields.some((f) => f.source === '/genres') ? '/public/genres' : null);
-  const showtimes = useAdminQuery<Row[]>(resource.fields.some((f) => f.source === '/showtimes') ?
-    `/showtimes${locationId ? `?locationId=${locationId}` : ''}` : null);
-  const screens = useAdminQuery<Row[]>(resource.fields.some((f) => f.source === '/screens') ? `/screens${locationId ? `?locationId=${locationId}` : ''}` : null);
+  const movies = useAdminQuery<Row[]>(
+    resource.fields.some((f) => f.source === "/movies") ? "/movies" : null,
+  );
+  const genres = useAdminQuery<Row[]>(
+    resource.fields.some((f) => f.source === "/genres")
+      ? "/public/genres"
+      : null,
+  );
+  const showtimes = useAdminQuery<Row[]>(
+    resource.fields.some((f) => f.source === "/showtimes")
+      ? `/showtimes${locationId ? `?locationId=${locationId}` : ""}`
+      : null,
+  );
+  const screens = useAdminQuery<Row[]>(
+    resource.fields.some((f) => f.source === "/screens")
+      ? `/screens${locationId ? `?locationId=${locationId}` : ""}`
+      : null,
+  );
   const { locations } = useAdmin();
 
-  function open(row: Row | 'new') {
+  function open(row: Row | "new") {
     const next: Record<string, unknown> = {};
     for (const field of resource.fields) {
-      let value = row === 'new' ? field.initial : row[field.key];
-      if (row !== 'new' && field.key === 'genreIds' && Array.isArray(row.genres)) {
+      let value = row === "new" ? field.initial : row[field.key];
+      if (
+        row !== "new" &&
+        field.key === "genreIds" &&
+        Array.isArray(row.genres)
+      ) {
         value = row.genres.map((g: { genre: { id: string } }) => g.genre.id);
       }
-      if (row !== 'new' && ['locationIds', 'movieIds', 'showtimeIds'].includes(field.key)) {
-        const relation = field.key === 'locationIds' ? 'locations' : field.key === 'movieIds' ? 'movies' : 'showtimes';
+      if (
+        row !== "new" &&
+        ["locationIds", "movieIds", "showtimeIds"].includes(field.key)
+      ) {
+        const relation =
+          field.key === "locationIds"
+            ? "locations"
+            : field.key === "movieIds"
+              ? "movies"
+              : "showtimes";
         const rows = row[relation];
-        if (Array.isArray(rows)) value = rows.map((r: Record<string, string>) => r[field.key.slice(0, -1)]).filter(Boolean);
+        if (Array.isArray(rows))
+          value = rows
+            .map((r: Record<string, string>) => r[field.key.slice(0, -1)])
+            .filter(Boolean);
       }
-      if (row !== 'new' && field.key === 'prices' && Array.isArray(value)) {
-        value = value.find((p: { seatCategory: string }) => p.seatCategory === 'STANDARD')?.amountMinor ?? '';
+      if (row !== "new" && field.key === "prices" && Array.isArray(value)) {
+        value =
+          value.find(
+            (p: { seatCategory: string }) => p.seatCategory === "STANDARD",
+          )?.amountMinor ?? "";
       }
-      if (field.type === 'datetime' && typeof value === 'string' && value) {
+      if (field.type === "datetime" && typeof value === "string" && value) {
         const d = new Date(value);
-        value = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+        value = new Date(d.getTime() - d.getTimezoneOffset() * 60_000)
+          .toISOString()
+          .slice(0, 16);
       }
-      if (field.key === 'releaseDate' && typeof value === 'string') value = value.slice(0, 10);
-      if (field.type === 'json' && value !== undefined && typeof value !== 'string') value = JSON.stringify(value, null, 2);
-      next[field.key] = value ?? (field.type === 'boolean' ? false : '');
+      if (field.key === "releaseDate" && typeof value === "string")
+        value = value.slice(0, 10);
+      if (
+        field.type === "json" &&
+        value !== undefined &&
+        typeof value !== "string"
+      )
+        value = JSON.stringify(value, null, 2);
+      next[field.key] = value ?? (field.type === "boolean" ? false : "");
     }
-    if (row === 'new' && resource.locationScoped) next.locationId = locationId;
-    setValues(next); setError(''); setEditing(row);
+    if (row === "new" && resource.locationScoped) next.locationId = locationId;
+    setValues(next);
+    setError("");
+    setEditing(row);
   }
 
   async function save() {
     if (!editing) return;
-    setBusy(true); setError('');
+    setBusy(true);
+    setError("");
     try {
       const body: Record<string, unknown> = {};
       for (const field of resource.fields) {
-        if (editing !== 'new' && field.key === 'locationId' && resource.createPath) continue;
+        if (
+          editing !== "new" &&
+          field.key === "locationId" &&
+          resource.createPath
+        )
+          continue;
         const value = values[field.key];
-        if (value === '' || value == null) {
+        if (value === "" || value == null) {
           if (field.required) throw new Error(`${field.label} is required.`);
           continue;
         }
-        if (field.type === 'price' && editing !== 'new' && Array.isArray(editing.prices)) {
-          const previous = editing.prices as { seatCategory: string; amountMinor: number; currency: string }[];
-          if (previous.find((p) => p.seatCategory === 'STANDARD')?.amountMinor === Number(value)) continue;
-          body[field.key] = [{ seatCategory: 'STANDARD', amountMinor: Number(value) },
-            ...previous.filter((p) => p.seatCategory !== 'STANDARD').map((p) => ({
-              seatCategory: p.seatCategory, amountMinor: p.amountMinor, currency: p.currency,
-            }))];
+        if (
+          field.type === "price" &&
+          editing !== "new" &&
+          Array.isArray(editing.prices)
+        ) {
+          const previous = editing.prices as {
+            seatCategory: string;
+            amountMinor: number;
+            currency: string;
+          }[];
+          if (
+            previous.find((p) => p.seatCategory === "STANDARD")?.amountMinor ===
+            Number(value)
+          )
+            continue;
+          body[field.key] = [
+            { seatCategory: "STANDARD", amountMinor: Number(value) },
+            ...previous
+              .filter((p) => p.seatCategory !== "STANDARD")
+              .map((p) => ({
+                seatCategory: p.seatCategory,
+                amountMinor: p.amountMinor,
+                currency: p.currency,
+              })),
+          ];
           continue;
         }
-        body[field.key] = field.type === 'number' ? Number(value) :
-          field.type === 'price' ? [{ seatCategory: 'STANDARD', amountMinor: Number(value) }] :
-          field.type === 'json' ? JSON.parse(String(value)) :
-          field.type === 'multi' ? (Array.isArray(value) ? value : []) :
-          field.type === 'datetime' ? new Date(String(value)).toISOString() : value;
+        body[field.key] =
+          field.type === "number"
+            ? Number(value)
+            : field.type === "price"
+              ? [{ seatCategory: "STANDARD", amountMinor: Number(value) }]
+              : field.type === "json"
+                ? JSON.parse(String(value))
+                : field.type === "multi"
+                  ? Array.isArray(value)
+                    ? value
+                    : []
+                  : field.type === "datetime"
+                    ? new Date(String(value)).toISOString()
+                    : value;
       }
-      const path = editing === 'new' ? (resource.createPath?.replace(':locationId', String(values.locationId)) ?? resource.path) :
-        `${resource.path}/${encodeURIComponent(editing.id)}`;
-      if (editing === 'new' && resource.createPath) delete body.locationId;
-      const saved = await apiRequest<Row>(path, { method: editing === 'new' ? 'POST' : 'PATCH', body: JSON.stringify(body) });
+      const path =
+        editing === "new"
+          ? (resource.createPath?.replace(
+              ":locationId",
+              String(values.locationId),
+            ) ?? resource.path)
+          : `${resource.path}/${encodeURIComponent(editing.id)}`;
+      if (editing === "new" && resource.createPath) delete body.locationId;
+      const saved = await apiRequest<Row>(path, {
+        method: editing === "new" ? "POST" : "PATCH",
+        body: JSON.stringify(body),
+      });
       if (resource.statusPath && body.status && saved.status !== body.status) {
-        await apiRequest(`${resource.path}/${saved.id}/status`, { method: resource.statusPath === 'POST' ? 'POST' : 'PATCH',
-          body: JSON.stringify({ status: body.status }) });
+        await apiRequest(`${resource.path}/${saved.id}/status`, {
+          method: resource.statusPath === "POST" ? "POST" : "PATCH",
+          body: JSON.stringify({ status: body.status }),
+        });
       }
-      notify('Changes saved.'); setEditing(null); list.reload();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save.'); }
-    finally { setBusy(false); }
+      notify("Changes saved.");
+      setEditing(null);
+      list.reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to save.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function remove(row: Row) {
     if (!window.confirm(`Delete ${labelOf(row)}?`)) return;
     try {
-      await apiRequest(`${resource.path}/${row.id}`, { method: 'DELETE' });
-      notify('Record deleted.'); list.reload();
-    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Unable to delete.', 'error'); }
+      await apiRequest(`${resource.path}/${row.id}`, { method: "DELETE" });
+      notify("Record deleted.");
+      list.reload();
+    } catch (cause) {
+      notify(
+        cause instanceof Error ? cause.message : "Unable to delete.",
+        "error",
+      );
+    }
   }
 
   async function changeShowtimeStatus(row: Row, status: string) {
     try {
-      await apiRequest(`${resource.path}/${row.id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
-      notify('Showtime status updated.'); list.reload();
-    } catch (cause) { notify(cause instanceof Error ? cause.message : 'Unable to update status.', 'error'); }
+      await apiRequest(`${resource.path}/${row.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      notify("Showtime status updated.");
+      list.reload();
+    } catch (cause) {
+      notify(
+        cause instanceof Error ? cause.message : "Unable to update status.",
+        "error",
+      );
+    }
   }
 
   async function uploadImage(field: Field, file: File) {
-    setUploading(true); setError('');
+    setUploading(true);
+    setError("");
     try {
-      const signed = await apiRequest<{ cloudName: string; apiKey: string; timestamp: number; folder: string; signature: string }>(
-        '/media/sign', { method: 'POST', body: JSON.stringify({
-          folder: resource.path === '/movies' ? 'movies' : 'banners', resourceType: 'image',
-        }) },
-      );
-      const form = new FormData();
-      form.set('file', file); form.set('api_key', signed.apiKey); form.set('timestamp', String(signed.timestamp));
-      form.set('folder', signed.folder); form.set('signature', signed.signature);
-      const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/image/upload`, {
-        method: 'POST', body: form,
+      const signed = await apiRequest<{
+        cloudName: string;
+        apiKey: string;
+        timestamp: number;
+        folder: string;
+        signature: string;
+      }>("/media/sign", {
+        method: "POST",
+        body: JSON.stringify({
+          folder: resource.path === "/movies" ? "movies" : "banners",
+          resourceType: "image",
+        }),
       });
-      const result = await response.json() as { secure_url?: string };
-      if (!response.ok || !result.secure_url) throw new Error('Image upload failed.');
+      const form = new FormData();
+      form.set("file", file);
+      form.set("api_key", signed.apiKey);
+      form.set("timestamp", String(signed.timestamp));
+      form.set("folder", signed.folder);
+      form.set("signature", signed.signature);
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/image/upload`,
+        {
+          method: "POST",
+          body: form,
+        },
+      );
+      const result = (await response.json()) as { secure_url?: string };
+      if (!response.ok || !result.secure_url)
+        throw new Error("Image upload failed.");
       setValues((old) => ({ ...old, [field.key]: result.secure_url }));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Image upload failed.'); }
-    finally { setUploading(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Image upload failed.");
+    } finally {
+      setUploading(false);
+    }
   }
 
   function options(field: Field) {
-    if (field.source === 'locations') return locations.map((l) => ({ value: l.id, label: l.name }));
-    if (field.source === '/movies' || field.source === '/screens' || field.source === '/genres' || field.source === '/showtimes') {
-      const rows = field.source === '/movies' ? movies.data : field.source === '/genres' ? genres.data :
-        field.source === '/showtimes' ? showtimes.data : screens.data;
-      return (rows ?? []).filter((r) => field.source !== '/screens' || !values.locationId || r.locationId === values.locationId)
+    if (field.source === "locations")
+      return locations.map((l) => ({ value: l.id, label: l.name }));
+    if (
+      field.source === "/movies" ||
+      field.source === "/screens" ||
+      field.source === "/genres" ||
+      field.source === "/showtimes"
+    ) {
+      const rows =
+        field.source === "/movies"
+          ? movies.data
+          : field.source === "/genres"
+            ? genres.data
+            : field.source === "/showtimes"
+              ? showtimes.data
+              : screens.data;
+      return (rows ?? [])
+        .filter(
+          (r) =>
+            field.source !== "/screens" ||
+            !values.locationId ||
+            r.locationId === values.locationId,
+        )
         .map((r) => ({ value: r.id, label: labelOf(r) }));
     }
     return field.options ?? [];
   }
 
-  return <section className="admin-page">
-    <div className="admin-page__heading"><h1>{resource.title}</h1>
-      {can(resource.managePermission ?? `${resource.permission}.create`) && <button className="hc-button hc-button--primary" onClick={() => open('new')}>Create record</button>}
-    </div>
-    <label className="hc-field"><span>Search</span><input value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-    <AdminState loading={list.loading} error={list.error} empty={!list.data?.length}>
-      <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>{list.data?.filter((r) => labelOf(r).toLowerCase().includes(search.toLowerCase())).map((r) =>
-          <tr key={r.id}><td>{labelOf(r)}</td><td>{String(r.status ?? (r.isActive === undefined ? '—' : r.isActive ? 'Active' : 'Inactive'))}</td>
-            <td>{can(resource.managePermission ?? `${resource.permission}.update`) && <button className="hc-button" onClick={() => open(r)}>Edit</button>}
-              {resource.path === '/showtimes' && can('showtimes.update') && r.status !== 'CANCELLED' &&
-                <select aria-label={`Status for ${labelOf(r)}`} value={String(r.status)}
-                  onChange={(e) => void changeShowtimeStatus(r, e.target.value)}>
-                  {['SCHEDULED', 'ONGOING', 'COMPLETED'].map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>}
-              {resource.deletable && can(resource.managePermission ?? `${resource.permission}.delete`) && <button className="hc-button" onClick={() => void remove(r)}>Delete</button>}</td></tr>)}</tbody>
-      </table></div>
-    </AdminState>
-    <AdminDialog title={editing === 'new' ? `Create ${resource.title}` : `Edit ${resource.title}`} open={Boolean(editing)} onClose={() => setEditing(null)}>
-      <form className="guest-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {resource.fields.filter((f) => !(editing !== 'new' && f.key === 'locationId' && resource.createPath)).map((field) => {
-          const value = values[field.key];
-          const change = (v: unknown) => setValues((old) => ({ ...old, [field.key]: v }));
-          return <label className="hc-field" key={field.key}><span>{field.label}</span>
-            {field.type === 'multi' ? <select multiple value={Array.isArray(value) ? value.map(String) : []}
-              onChange={(e) => change(Array.from(e.target.selectedOptions, (o) => o.value))}>
-              {options(field).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select> : field.type === 'image' ? <>
-              <input required={field.required} type="url" value={String(value ?? '')} onChange={(e) => change(e.target.value)} />
-              {can('media.sign') && <input type="file" accept="image/*" disabled={uploading}
-                onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadImage(field, file); }} />}
-            </> : field.type === 'select' ? <select required={field.required} value={String(value ?? '')} onChange={(e) => change(e.target.value)}>
-              <option value="">Select</option>{options(field).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select> : field.type === 'boolean' ? <input type="checkbox" checked={Boolean(value)} onChange={(e) => change(e.target.checked)} /> :
-              field.type === 'textarea' || field.type === 'json' ? <textarea required={field.required} value={String(value ?? '')} onChange={(e) => change(e.target.value)} /> :
-                <input required={field.required} type={field.type === 'number' || field.type === 'price' ? 'number' : field.type === 'datetime' ? 'datetime-local' : 'text'}
-                  value={String(value ?? '')} onChange={(e) => change(e.target.value)} />}
-          </label>;
-        })}
-        {error && <p role="alert">{error}</p>}
-        <button className="hc-button hc-button--primary" disabled={busy || uploading}>Save</button>
-      </form>
-    </AdminDialog>
-  </section>;
+  return (
+    <section
+      className="
+				admin-page
+			"
+    >
+      <div
+        className="
+					admin-page__heading
+				"
+      >
+        <h1>{resource.title}</h1>
+        {can(resource.managePermission ?? `${resource.permission}.create`) && (
+          <button
+            onClick={() => open("new")}
+            className="
+							hc-button hc-button--primary
+						"
+          >
+            Create record
+          </button>
+        )}
+      </div>
+      <label
+        className="
+					hc-field
+				"
+      >
+        <span>Search</span>
+        <input value={search} onChange={(e) => setSearch(e.target.value)} />
+      </label>
+      <AdminState
+        loading={list.loading}
+        error={list.error}
+        empty={!list.data?.length}
+      >
+        <div
+          className="
+						admin-table-wrap
+					"
+        >
+          <table
+            className="
+							admin-table
+						"
+          >
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data
+                ?.filter((r) =>
+                  labelOf(r).toLowerCase().includes(search.toLowerCase()),
+                )
+                .map((r) => (
+                  <tr key={r.id}>
+                    <td>{labelOf(r)}</td>
+                    <td>
+                      {String(
+                        r.status ??
+                          (r.isActive === undefined
+                            ? "—"
+                            : r.isActive
+                              ? "Active"
+                              : "Inactive"),
+                      )}
+                    </td>
+                    <td>
+                      {can(
+                        resource.managePermission ??
+                          `${resource.permission}.update`,
+                      ) && (
+                        <button
+                          onClick={() => open(r)}
+                          className="
+														hc-button
+													"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {resource.path === "/showtimes" &&
+                        can("showtimes.update") &&
+                        r.status !== "CANCELLED" && (
+                          <select
+                            aria-label={`Status for ${labelOf(r)}`}
+                            value={String(r.status)}
+                            onChange={(e) =>
+                              void changeShowtimeStatus(r, e.target.value)
+                            }
+                          >
+                            {["SCHEDULED", "ONGOING", "COMPLETED"].map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      {resource.deletable &&
+                        can(
+                          resource.managePermission ??
+                            `${resource.permission}.delete`,
+                        ) && (
+                          <button
+                            onClick={() => void remove(r)}
+                            className="
+															hc-button
+														"
+                          >
+                            Delete
+                          </button>
+                        )}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </AdminState>
+      <AdminDialog
+        title={
+          editing === "new"
+            ? `Create ${resource.title}`
+            : `Edit ${resource.title}`
+        }
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+          className="
+						guest-form
+					"
+        >
+          {resource.fields
+            .filter(
+              (f) =>
+                !(
+                  editing !== "new" &&
+                  f.key === "locationId" &&
+                  resource.createPath
+                ),
+            )
+            .map((field) => {
+              const value = values[field.key];
+              const change = (v: unknown) =>
+                setValues((old) => ({ ...old, [field.key]: v }));
+              return (
+                <label
+                  key={field.key}
+                  className="
+										hc-field
+									"
+                >
+                  <span>{field.label}</span>
+                  {field.type === "multi" ? (
+                    <select
+                      multiple
+                      value={Array.isArray(value) ? value.map(String) : []}
+                      onChange={(e) =>
+                        change(
+                          Array.from(e.target.selectedOptions, (o) => o.value),
+                        )
+                      }
+                    >
+                      {options(field).map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : field.type === "image" ? (
+                    <>
+                      <input
+                        required={field.required}
+                        type="url"
+                        value={String(value ?? "")}
+                        onChange={(e) => change(e.target.value)}
+                      />
+                      {can("media.sign") && (
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploading}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void uploadImage(field, file);
+                          }}
+                        />
+                      )}
+                    </>
+                  ) : field.type === "select" ? (
+                    <select
+                      required={field.required}
+                      value={String(value ?? "")}
+                      onChange={(e) => change(e.target.value)}
+                    >
+                      <option value="">Select</option>
+                      {options(field).map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : field.type === "boolean" ? (
+                    <input
+                      type="checkbox"
+                      checked={Boolean(value)}
+                      onChange={(e) => change(e.target.checked)}
+                    />
+                  ) : field.type === "textarea" || field.type === "json" ? (
+                    <textarea
+                      required={field.required}
+                      value={String(value ?? "")}
+                      onChange={(e) => change(e.target.value)}
+                    />
+                  ) : (
+                    <input
+                      required={field.required}
+                      type={
+                        field.type === "number" || field.type === "price"
+                          ? "number"
+                          : field.type === "datetime"
+                            ? "datetime-local"
+                            : "text"
+                      }
+                      value={String(value ?? "")}
+                      onChange={(e) => change(e.target.value)}
+                    />
+                  )}
+                </label>
+              );
+            })}
+          {error && <p role="alert">{error}</p>}
+          <button
+            disabled={busy || uploading}
+            className="
+							hc-button hc-button--primary
+						"
+          >
+            Save
+          </button>
+        </form>
+      </AdminDialog>
+    </section>
+  );
 }
