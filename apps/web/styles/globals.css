@@ -36,6 +36,38 @@ select option:focus {
   gap: 0.75rem;
 }
 
+.payment-wait {
+  align-items: center;
+  background: var(--hc-color-surface);
+  border: 1px solid var(--hc-color-border);
+  border-radius: var(--hc-radius-md);
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+}
+
+.payment-wait strong { display: block; font-size: 1rem; }
+.payment-wait p { color: var(--hc-color-muted); font-size: 0.85rem; margin: 0.25rem 0 0; }
+
+.hc-spinner {
+  animation: hc-spin 0.9s linear infinite;
+  border: 3px solid var(--hc-color-border);
+  border-top-color: var(--hc-color-accent);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 26px;
+  width: 26px;
+}
+
+@keyframes hc-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-spinner { animation-duration: 2.4s; }
+}
+
 .site-header {
   align-items: center;
   border-bottom: 1px solid var(--hc-color-border);

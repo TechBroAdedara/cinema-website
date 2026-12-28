@@ -100,24 +100,45 @@ export function MovieCatalogueSkeleton() {
 
 export function HeroBannerSkeleton() {
 	return (
-		<SkeletonRegion
-			label="Loading featured films"
+		<section
 			className="relative isolate flex h-[85vh] min-h-[550px] w-full items-end overflow-hidden bg-neutral-950"
+			role="status"
+			aria-live="polite"
+			aria-busy="true"
 		>
+			<span className="sr-only">Loading featured films</span>
 			<Skeleton className="absolute inset-0 -z-10" radius={0} />
-			<div className="mx-auto w-full max-w-[1400px] px-6 pb-24 md:px-16 lg:px-24">
-				<div className="grid max-w-2xl gap-5">
-					<Skeleton height={12} width={150} />
-					<Skeleton height={64} width="85%" />
-					<Skeleton height={16} width="95%" />
-					<Skeleton height={16} width="75%" />
-					<div className="mt-3 flex gap-4">
-						<Skeleton height={46} width={155} radius={6} />
-						<Skeleton height={46} width={155} radius={6} />
+			<div
+				className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/40 to-transparent"
+				aria-hidden="true"
+			/>
+			<div
+				className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-transparent to-black/10"
+				aria-hidden="true"
+			/>
+			<div
+				className="mx-auto w-full max-w-[1400px] px-6 pb-24 md:px-16 lg:px-24"
+				aria-hidden="true"
+			>
+				<div className="max-w-2xl">
+					<Skeleton className="mb-5" height={16} width={140} />
+					<Skeleton className="mb-5 h-[52px] w-[85%] md:h-[76px] md:w-[80%]" radius={0} />
+					<div className="hc-skeleton-stack mb-8 max-w-xl">
+						<Skeleton height={22} />
+						<Skeleton height={22} width="80%" />
+					</div>
+					<div className="flex items-center gap-4">
+						<Skeleton height={44} width={156} radius={6} />
+						<Skeleton height={44} width={160} radius={6} />
 					</div>
 				</div>
+				<div className="mt-12 flex items-center gap-2">
+					<Skeleton height={4} width={48} radius={999} />
+					<Skeleton height={4} width={20} radius={999} />
+					<Skeleton height={4} width={20} radius={999} />
+				</div>
 			</div>
-		</SkeletonRegion>
+		</section>
 	);
 }
 
@@ -484,24 +505,6 @@ export function TicketsPageSkeleton() {
 	);
 }
 
-export function PaymentStatusSkeleton() {
-	return (
-		<div
-			className="mt-4 hc-skeleton-stack"
-			role="status"
-			aria-live="polite"
-			aria-busy="true"
-		>
-			<span className="sr-only">Checking your payment</span>
-			<div className="hc-skeleton-stack" aria-hidden="true">
-				<Skeleton height={16} width="80%" />
-				<Skeleton height={16} width="55%" />
-				<Skeleton className="mt-3" height={44} width={150} radius={6} />
-			</div>
-		</div>
-	);
-}
-
 function TableInner({ rows, columns }: { rows: number; columns: number }) {
 	return (
 		<div className="admin-table-wrap">
@@ -634,34 +637,3 @@ export function AdminPageSkeleton() {
 	);
 }
 
-export function PublicPageSkeleton() {
-	return (
-		<SkeletonRegion label="Loading page" className="hc-container page-content">
-			<div className="page-intro">
-				<Skeleton height={12} width={120} />
-				<div className="my-4">
-					<Skeleton height={54} width="min(420px, 85%)" />
-				</div>
-				<Skeleton height={16} width="min(520px, 90%)" />
-			</div>
-			<MovieGridInner count={4} />
-		</SkeletonRegion>
-	);
-}
-
-export function AuthPageSkeleton() {
-	return (
-		<SkeletonRegion label="Loading page" className="auth-layout">
-			<div className="hc-card auth-card hc-skeleton-stack">
-				<Skeleton height={12} width={100} />
-				<Skeleton height={36} width="80%" />
-				<Skeleton height={14} width="95%" />
-				<div className="mt-4 hc-skeleton-stack">
-					<Skeleton height={68} />
-					<Skeleton height={68} />
-					<Skeleton className="mt-2" height={44} />
-				</div>
-			</div>
-		</SkeletonRegion>
-	);
-}
