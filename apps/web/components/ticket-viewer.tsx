@@ -96,7 +96,7 @@ export function TicketViewer() {
 		if (user) void load();
 		// Load the user's tickets if logged in.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [user, loading]);
+	}, [user]);
 
 	return (
 		<>
