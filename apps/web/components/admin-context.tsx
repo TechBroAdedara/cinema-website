@@ -15,6 +15,7 @@ interface AdminContextValue {
   principal: AuthenticatedUser | null;
   locations: AdminLocation[];
   locationId: string;
+  loading: boolean;
   setLocationId: (value: string) => void;
   notify: (message: string, tone?: 'success' | 'error') => void;
   can: (permission: string) => boolean;
@@ -24,6 +25,7 @@ const AdminContext = createContext<AdminContextValue>({
   principal: null,
   locations: [],
   locationId: '',
+  loading: true,
   setLocationId: () => {},
   notify: () => {},
   can: () => false,
@@ -37,6 +39,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [principal, setPrincipal] = useState<AuthenticatedUser | null>(null);
   const [locations, setLocations] = useState<AdminLocation[]>([]);
   const [locationId, setLocationId] = useState('');
+  const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' }>({ message: '', tone: 'success' });
   const [error, setError] = useState('');
 
@@ -46,6 +49,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     Promise.all([apiRequest<AuthenticatedUser>('/auth/me'), apiRequest<AdminLocation[]>('/locations')])
       .then(([me, allLocations]) => {
         if (!active) return;
@@ -56,6 +60,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       })
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Authentication is required.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => { active = false; };
   }, []);
@@ -67,7 +74,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       (locationId && principal.locationPermissions[locationId]?.includes(permission)));
   }, [principal, locationId]);
 
-  return <AdminContext.Provider value={{ principal, locations, locationId, setLocationId, notify, can }}>
+  return <AdminContext.Provider value={{ principal, locations, locationId, loading, setLocationId, notify, can }}>
     <AdminToast message={toast.message} tone={toast.tone} onDismiss={() => setToast({ message: '', tone: 'success' })} />
     {error ? <section className="account-panel"><h1>Administration access</h1><p role="alert">{error}</p></section> : children}
   </AdminContext.Provider>;

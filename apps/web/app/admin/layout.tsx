@@ -3,7 +3,9 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Skeleton } from '@cinema/ui';
 import { AdminProvider, useAdmin } from '@/components/admin-context';
+import { AdminPageSkeleton } from '@/components/skeletons';
 
 const NAV_ITEMS = [
   { href: '/admin', label: 'Overview' },
@@ -25,7 +27,7 @@ const NAV_ITEMS = [
 
 function AdminShellContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { principal, locations, locationId, setLocationId } = useAdmin();
+  const { principal, locations, locationId, loading, setLocationId } = useAdmin();
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
@@ -43,17 +45,26 @@ function AdminShellContent({ children }: { children: ReactNode }) {
         <header className="admin-topbar">
           <span>Heritage Cinema Administration</span>
           <div className="admin-topbar__controls">
-            <label className="admin-location-picker">
-              <span>Scope</span>
-              <select value={locationId} onChange={(e) => setLocationId(e.target.value)} aria-label="Location scope">
-                {principal?.isSuperAdmin && <option value="">All locations</option>}
-                {locations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name} ({loc.branchCode})</option>)}
-              </select>
-            </label>
-            {principal && <span className="hc-status hc-status--neutral">{principal.isSuperAdmin ? 'Super Admin' : principal.roles.join(', ')}</span>}
+            {loading ? (
+              <>
+                <Skeleton height={42} width={180} radius={6} />
+                <Skeleton height={28} width={96} radius={999} />
+              </>
+            ) : (
+              <>
+                <label className="admin-location-picker">
+                  <span>Scope</span>
+                  <select value={locationId} onChange={(e) => setLocationId(e.target.value)} aria-label="Location scope">
+                    {principal?.isSuperAdmin && <option value="">All locations</option>}
+                    {locations.map((loc) => <option key={loc.id} value={loc.id}>{loc.name} ({loc.branchCode})</option>)}
+                  </select>
+                </label>
+                {principal && <span className="hc-status hc-status--neutral">{principal.isSuperAdmin ? 'Super Admin' : principal.roles.join(', ')}</span>}
+              </>
+            )}
           </div>
         </header>
-        <main className="admin-content">{children}</main>
+        <main className="admin-content" aria-busy={loading}>{loading ? <AdminPageSkeleton /> : children}</main>
       </div>
     </div>
   );

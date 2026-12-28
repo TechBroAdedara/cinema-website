@@ -45,7 +45,7 @@ export default function AdminHomePage() {
       <label className="hc-field"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       <button className="hc-button" type="button" onClick={() => { setFrom(''); setTo(''); }}>Clear dates</button>
     </form>
-    <AdminState loading={loading} error={error}>
+    <AdminState loading={loading} error={error} variant="dashboard">
       {data && <>
         <div className="admin-metrics">
           <article className="admin-metric"><span>Bookings</span><strong>{data.metrics.bookings}</strong></article>

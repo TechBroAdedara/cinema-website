@@ -72,7 +72,7 @@ export default function AdminReportsPage() {
       <label className="hc-field"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       <button className="hc-button" type="button" onClick={() => { setFrom(''); setTo(''); }}>Clear dates</button>
     </form>
-    <AdminState loading={report.loading} error={report.error}>
+    <AdminState loading={report.loading} error={report.error} variant="dashboard">
       {report.data && <>
         <div className="admin-metrics">
           <article className="admin-metric"><span>Gross</span><strong>{formatMoney(report.data.metrics.grossMinor, currency)}</strong></article>

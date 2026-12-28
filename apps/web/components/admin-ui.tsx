@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { apiRequest } from '@/lib/api';
+import { AdminCardsSkeleton, AdminDashboardSkeleton, AdminDetailSkeleton, AdminTableSkeleton } from './skeletons';
 
 export interface PageMeta {
   page: number;
@@ -44,13 +45,19 @@ export function useAdminQuery<T>(path: string | null) {
   return { data, error, loading, reload };
 }
 
-export function AdminState({ loading, error, empty, children }: {
+export function AdminState({ loading, error, empty, variant = 'table', children }: {
   loading: boolean;
   error?: string;
   empty?: boolean;
+  variant?: 'table' | 'dashboard' | 'cards' | 'detail';
   children: ReactNode;
 }) {
-  if (loading) return <p className="admin-state" role="status">Loading…</p>;
+  if (loading) {
+    if (variant === 'dashboard') return <AdminDashboardSkeleton />;
+    if (variant === 'cards') return <AdminCardsSkeleton />;
+    if (variant === 'detail') return <AdminDetailSkeleton />;
+    return <AdminTableSkeleton />;
+  }
   if (error) return <p className="admin-state admin-state--error" role="alert">{error}</p>;
   if (empty) return <p className="admin-state">No records found.</p>;
   return <>{children}</>;

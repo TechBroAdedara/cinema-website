@@ -69,7 +69,7 @@ export default function AdminBookingsPage() {
       </>}
     </AdminState>
     <AdminDialog title="Booking details" open={Boolean(selectedId)} onClose={() => setSelectedId('')}>
-      <AdminState loading={detail.loading} error={detail.error}>
+      <AdminState loading={detail.loading} error={detail.error} variant="detail">
         {detail.data && <div className="admin-detail">
           <p><strong>Reference:</strong> {detail.data.reference} ({detail.data.status})</p>
           <p><strong>Customer:</strong> {detail.data.firstName} {detail.data.lastName} — {detail.data.email}</p>

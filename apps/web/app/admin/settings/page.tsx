@@ -46,7 +46,7 @@ export default function AdminSettingsPage() {
   return <section className="admin-page">
     <div className="admin-page__heading"><h1>System settings</h1><button className="hc-button" type="button" onClick={settings.reload}>Refresh</button></div>
     <p>Secret values are never returned by the API and are shown as masked.</p>
-    <AdminState loading={settings.loading} error={settings.error} empty={!settings.data?.length}>
+    <AdminState loading={settings.loading} error={settings.error} empty={!settings.data?.length} variant="cards">
       {settings.data && <div className="admin-settings">
         {settings.data.map((setting) => <article className="account-panel" key={setting.key}>
           <h2>{setting.key}</h2>
