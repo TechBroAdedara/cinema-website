@@ -173,35 +173,42 @@ export function TicketViewer() {
 					<article
 						key={ticket.id}
 						className="
-							account-panel
+							account-panel ticket-card
 						"
 					>
-						<h2>{show.movie.title}</h2>
-						<p>
-							{show.location.name} · {show.screen.name}
-						</p>
-						<p>
-							{new Intl.DateTimeFormat("en-NG", {
-								dateStyle: "full",
-								timeStyle: "short",
-								timeZone: show.location.timezone,
-							}).format(new Date(show.startsAt))}
-						</p>
-						<p>General admission · {ticket.status}</p>
-						{ticket.status === "VALID" && (
-							<TicketQr reference={ticket.qrToken ?? ticket.reference} />
-						)}
-						<p>{ticket.reference}</p>
-						{ticket.status === "VALID" && (
-							<button
-								onClick={() => setRefundBooking(ticket.booking.reference)}
-								className="
-									hc-button hc-button--secondary
-								"
-							>
-								Request booking refund
-							</button>
-						)}
+						<div className="ticket-card__details">
+							<span className="ticket-card__eyebrow">Admission ticket · {ticket.status}</span>
+							<h2>{show.movie.title}</h2>
+							<p>
+								{show.location.name} · {show.screen.name}
+							</p>
+							<p>
+								{new Intl.DateTimeFormat("en-NG", {
+									dateStyle: "full",
+									timeStyle: "short",
+									timeZone: show.location.timezone,
+								}).format(new Date(show.startsAt))}
+							</p>
+							<p>General admission · {ticket.reference}</p>
+							{ticket.status === "VALID" && (
+								<div className="ticket-card__actions">
+									<button
+										onClick={() => setRefundBooking(ticket.booking.reference)}
+										className="
+											hc-button hc-button--secondary
+										"
+									>
+										Request booking refund
+									</button>
+								</div>
+							)}
+						</div>
+						<div className="ticket-card__stub">
+							{ticket.status === "VALID" ? (
+								<TicketQr reference={ticket.qrToken ?? ticket.reference} />
+							) : null}
+							<span className="ticket-card__reference">{ticket.reference}</span>
+						</div>
 					</article>
 				);
 			})}

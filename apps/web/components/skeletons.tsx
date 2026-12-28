@@ -450,19 +450,22 @@ export function AccountSkeleton() {
 
 function TicketCardInner() {
 	return (
-		<article className="account-panel">
-			<Skeleton height={28} width="45%" />
-			<div className="mt-3 hc-skeleton-stack">
-				<Skeleton height={14} width="35%" />
-				<Skeleton height={14} width="55%" />
-				<Skeleton height={14} width="30%" />
+		<article className="account-panel ticket-card">
+			<div className="ticket-card__details">
+				<Skeleton height={12} width={160} />
+				<Skeleton height={36} width="65%" />
+				<div className="hc-skeleton-stack">
+					<Skeleton height={14} width="55%" />
+					<Skeleton height={14} width="75%" />
+					<Skeleton height={14} width="70%" />
+				</div>
+				<div className="ticket-card__actions">
+					<Skeleton height={42} width={180} radius={6} />
+				</div>
 			</div>
-			<div className="my-4 flex justify-center">
-				<Skeleton height={180} width={180} radius={8} />
-			</div>
-			<div className="flex items-center justify-between gap-4">
-				<Skeleton height={14} width={130} />
-				<Skeleton height={42} width={180} radius={6} />
+			<div className="ticket-card__stub">
+				<Skeleton height={150} width={150} radius={8} />
+				<Skeleton height={12} width={110} />
 			</div>
 		</article>
 	);

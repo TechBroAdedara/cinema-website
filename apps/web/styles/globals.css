@@ -383,6 +383,18 @@ select option:focus {
 .ticket-empty { border-top: 1px solid var(--hc-color-border); margin-top: 1.5rem; padding-top: 1.2rem; }
 .ticket-empty h3 { font-size: 1rem; margin: 0; }
 .ticket-empty p { color: var(--hc-color-muted); }
+.ticket-card { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr) auto; overflow: hidden; padding: 0; }
+.ticket-card__details { display: flex; flex-direction: column; gap: .45rem; min-width: 0; padding: 1.5rem; }
+.ticket-card__details p { color: var(--hc-color-muted); margin: 0; }
+.ticket-card__eyebrow { color: var(--hc-color-accent); font-size: .72rem; font-weight: 750; letter-spacing: .18em; text-transform: uppercase; }
+.ticket-card__actions { margin-top: auto; padding-top: 1rem; }
+.ticket-card__stub { align-items: center; background: rgba(255,255,255,.02); border-left: 1px dashed var(--hc-color-border); display: flex; flex-direction: column; gap: .75rem; justify-content: center; padding: 1.5rem; }
+.ticket-card__stub svg { display: block; height: 150px; width: 150px; }
+.ticket-card__reference { color: var(--hc-color-muted); font-size: .75rem; letter-spacing: .08em; }
+@media (max-width: 640px) {
+  .ticket-card { grid-template-columns: 1fr; }
+  .ticket-card__stub { align-items: flex-start; border-left: 0; border-top: 1px dashed var(--hc-color-border); }
+}
 .checkout-layout { display: grid; gap: 1.2rem; grid-template-columns: minmax(260px, .7fr) minmax(0, 1.3fr); }
 .checkout-summary { align-self: start; }
 .checkout-summary h2 { font-size: 1.55rem; }
