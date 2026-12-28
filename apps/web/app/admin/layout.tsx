@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/admin/banners", label: "Banners" },
   { href: "/admin/cms", label: "Content pages" },
   { href: "/admin/promotions", label: "Promotions" },
+  { href: "/admin/concessions", label: "Concessions" },
 ];
 
 function AdminShellContent({ children }: { children: ReactNode }) {

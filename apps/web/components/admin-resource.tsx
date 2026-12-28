@@ -32,6 +32,7 @@ export type Resource = {
   fields: Field[];
   createPath?: string;
   locationScoped?: boolean;
+  scopeMutations?: boolean;
   deletable?: boolean;
   managePermission?: string;
   statusPath?: string;
@@ -59,7 +60,9 @@ export function AdminResource({ resource }: { resource: Resource }) {
     resource.locationScoped && locationId
       ? `?locationId=${encodeURIComponent(locationId)}`
       : "";
-  const list = useAdminQuery<Row[]>(resource.path + scope);
+  const list = useAdminQuery<Row[]>(
+    resource.scopeMutations && !locationId ? null : resource.path + scope,
+  );
   const movies = useAdminQuery<Row[]>(
     resource.fields.some((f) => f.source === "/movies") ? "/movies" : null,
   );
@@ -145,12 +148,16 @@ export function AdminResource({ resource }: { resource: Resource }) {
         if (
           editing !== "new" &&
           field.key === "locationId" &&
-          resource.createPath
+          (resource.createPath || resource.scopeMutations)
         )
           continue;
         const value = values[field.key];
         if (value === "" || value == null) {
           if (field.required) throw new Error(`${field.label} is required.`);
+          if (resource.scopeMutations && editing !== "new" &&
+            (field.key === "description" || field.key === "imageUrl" || field.key === "stockLimit")) {
+            body[field.key] = null;
+          }
           continue;
         }
         if (
@@ -201,7 +208,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
               ":locationId",
               String(values.locationId),
             ) ?? resource.path)
-          : `${resource.path}/${encodeURIComponent(editing.id)}`;
+          : `${resource.path}/${encodeURIComponent(editing.id)}${resource.scopeMutations ? `?locationId=${encodeURIComponent(String(editing.locationId))}` : ""}`;
       if (editing === "new" && resource.createPath) delete body.locationId;
       const saved = await apiRequest<Row>(path, {
         method: editing === "new" ? "POST" : "PATCH",
@@ -470,7 +477,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
                 !(
                   editing !== "new" &&
                   f.key === "locationId" &&
-                  resource.createPath
+                  (resource.createPath || resource.scopeMutations)
                 ),
             )
             .map((field) => {

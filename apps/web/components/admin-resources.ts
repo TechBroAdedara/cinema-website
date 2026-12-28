@@ -45,6 +45,26 @@ const bool = (key: string, label: string, initial = false): Field => ({
 });
 
 export const resources: Record<string, Resource> = {
+  concessions: {
+    title: "Concessions",
+    path: "/concessions",
+    permission: "locations",
+    managePermission: "locations.update",
+    nameKey: "name",
+    locationScoped: true,
+    scopeMutations: true,
+    fields: [
+      { key: "locationId", label: "Cinema", type: "select", source: "locations", required: true },
+      text("sku", "SKU", true),
+      text("name", "Item name", true),
+      select("category", "Category", ["POPCORN", "DRINK", "SNACK", "COMBO", "OTHER"]),
+      number("amountMinor", "Price in minor currency units"),
+      { key: "stockLimit", label: "Total stock limit (blank for unlimited)", type: "number" },
+      { key: "description", label: "Description", type: "textarea" },
+      text("imageUrl", "Image URL"),
+      bool("isAvailable", "Available for ordering"),
+    ],
+  },
   locations: {
     title: "Locations",
     path: "/locations",
