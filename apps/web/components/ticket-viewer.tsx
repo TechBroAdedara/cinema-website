@@ -93,7 +93,7 @@ export function TicketViewer() {
 	}, [params]);
 
 	useEffect(() => {
-		if (user && !loading) void load();
+		if (user) void load();
 		// Load the user's tickets if logged in.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [user, loading]);
