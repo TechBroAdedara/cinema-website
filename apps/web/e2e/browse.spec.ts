@@ -24,6 +24,21 @@ async function apiData(request: APIRequestContext, path: string): Promise<any> {
   return body.data;
 }
 
+function contrastRatio(foreground: string, background: string): number {
+  const parse = (value: string) => (value.match(/\d+(\.\d+)?/g) ?? ['0', '0', '0']).slice(0, 3).map(Number);
+  const channel = (component: number) => {
+    const srgb = component / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (rgb: string) => {
+    const [r, g, b] = parse(rgb);
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const light = Math.max(luminance(foreground), luminance(background));
+  const dark = Math.min(luminance(foreground), luminance(background));
+  return (light + 0.05) / (dark + 0.05);
+}
+
 async function selectLocation(page: Page, branchCode: string) {
   const selector = page.getByLabel('Select Heritage Cinema location');
   await expect(selector).toBeVisible();
@@ -162,5 +177,30 @@ test.describe('Phase 5 two-location browse and booking journey', () => {
     expect(available.length).toBeGreaterThan(0);
     await page.goto(`/checkout?showtimeId=${available[0].id}`);
     await expect(page.getByLabel('Email address')).toHaveValue(me.email);
+  });
+
+  test('select dropdowns keep readable contrast across public pages', async ({ page }) => {
+    const locations = await apiData(page.request, '/public/locations') as LocationRow[];
+    const showtimes = await apiData(page.request, `/public/showtimes?locationId=${locations[0].id}`) as ShowtimeRow[];
+    for (const path of ['/', '/movies', `/checkout?showtimeId=${showtimes[0].id}`]) {
+      await page.goto(path);
+      const selects = page.locator('select');
+      const count = await selects.count();
+      expect(count).toBeGreaterThan(0);
+      for (let index = 0; index < count; index++) {
+        const styles = await selects.nth(index).evaluate((element) => {
+          const selectStyle = getComputedStyle(element);
+          const option = element.querySelector('option');
+          const optionStyle = option ? getComputedStyle(option) : selectStyle;
+          return {
+            colorScheme: selectStyle.colorScheme,
+            optionColor: optionStyle.color,
+            optionBackground: optionStyle.backgroundColor,
+          };
+        });
+        expect(styles.colorScheme).toBe('dark');
+        expect(contrastRatio(styles.optionColor, styles.optionBackground)).toBeGreaterThan(7);
+      }
+    }
   });
 });

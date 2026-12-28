@@ -3,6 +3,34 @@
 @source "../app";
 @source "../components";
 
+select {
+  background: var(--hc-color-surface-raised);
+  border: 1px solid var(--hc-color-border);
+  border-radius: var(--hc-radius-sm);
+  color: var(--hc-color-text);
+  color-scheme: dark;
+  min-height: 44px;
+  padding: 0 var(--hc-space-3);
+}
+
+select:focus-visible {
+  border-color: var(--hc-color-accent);
+  outline: 2px solid rgba(212, 175, 55, 0.35);
+  outline-offset: 2px;
+}
+
+select option,
+select optgroup {
+  background: var(--hc-color-surface-raised);
+  color: var(--hc-color-text);
+}
+
+select option:checked,
+select option:focus {
+  background: var(--hc-color-accent);
+  color: #11100b;
+}
+
 .site-header {
   align-items: center;
   border-bottom: 1px solid var(--hc-color-border);
@@ -102,7 +130,11 @@
 .admin-location-picker { align-items: center; display: flex; gap: .5rem; font-size: .8rem; }
 .admin-location-picker select, .admin-filters input, .admin-filters select, .admin-fields input, .admin-fields select {
   background: var(--hc-color-surface-raised); border: 1px solid var(--hc-color-border); border-radius: var(--hc-radius-sm);
-  color: var(--hc-color-text); min-height: 40px; padding-inline: .7rem;
+  color: var(--hc-color-text); color-scheme: dark; min-height: 40px; padding-inline: .7rem;
+}
+.admin-location-picker select option, .admin-filters select option, .admin-fields select option {
+  background: var(--hc-color-surface-raised);
+  color: var(--hc-color-text);
 }
 .admin-nav-link--active { background: var(--hc-color-surface-raised); color: var(--hc-color-text); }
 .admin-filters { align-items: end; display: flex; flex-wrap: wrap; gap: 1rem; }
