@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
+import { useCart } from "./cart-context";
 
 export function PaymentReturn() {
+  const { cart, forgetCart } = useCart();
+  const [pickup, setPickup] = useState("");
   const [message, setMessage] = useState("");
   const [checking, setChecking] = useState(true);
   const [waiting, setWaiting] = useState(false);
@@ -32,6 +35,7 @@ export function PaymentReturn() {
           bookingStatus: string;
           bookingReference: string;
           confirmation: string;
+          pickup?: { reference: string; status: string } | null;
         }>(
           `/public/bookings/${encodeURIComponent(bookingRef!)}/payment-status`,
           { headers: token ? { "X-Guest-Token": token } : {} },
@@ -42,6 +46,17 @@ export function PaymentReturn() {
           setWaiting(false);
           setMessage("Your booking is confirmed.");
           setBooking(result.bookingReference);
+          setPickup(result.pickup?.reference ?? "");
+          const saved = localStorage.getItem("heritage-cinema-cart-v1");
+          if (saved) {
+            try {
+              const id = (JSON.parse(saved) as { id: string }).id;
+              if (sessionStorage.getItem(`cart-booking:${id}`) === result.bookingReference) {
+                sessionStorage.removeItem(`cart-booking:${id}`);
+                forgetCart();
+              }
+            } catch { /* Leave an unreadable cart untouched. */ }
+          }
         } else if (result.confirmation === "REVIEW_REQUIRED") {
           setWaiting(false);
           setMessage(
@@ -82,7 +97,7 @@ export function PaymentReturn() {
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [retry]);
+  }, [retry, forgetCart]);
   return (
     <section
       className="
@@ -115,6 +130,7 @@ export function PaymentReturn() {
           View tickets
         </Link>
       )}
+      {!checking && pickup && <p>Concession pickup reference <strong>{pickup}</strong>. Show this at the cinema counter.</p>}
       <button
         onClick={() => setRetry((n) => n + 1)}
         disabled={checking || waiting}

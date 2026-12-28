@@ -16,13 +16,15 @@ interface Booking {
   currency: string;
 }
 
-export function CheckoutEntry({ showtimeId }: { showtimeId: string }) {
+export function CheckoutEntry({ showtimeId, initialQuantity = 1, promotionCode }: {
+  showtimeId: string; initialQuantity?: number; promotionCode?: string;
+}) {
   const { showtimes, isLoading, error: showError } = useGetShowtimes();
   const { selectedLocation, setSelectedLocationId } = useCinemaLocation();
   const { user } = useGetCurrentUser();
   const show = showtimes.find((item) => item.id === showtimeId);
   const [email, setEmail] = useState("");
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState(initialQuantity);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -221,7 +223,7 @@ export function CheckoutEntry({ showtimeId }: { showtimeId: string }) {
               </label>
               <label className="hc-field">
                 <span>Promotion code (optional)</span>
-                <input name="promotionCode" />
+                <input name="promotionCode" defaultValue={promotionCode} maxLength={32} />
               </label>
               <button className="hc-button hc-button--primary" disabled={busy}>
                 {busy ? "Creating booking…" : "Create booking"}

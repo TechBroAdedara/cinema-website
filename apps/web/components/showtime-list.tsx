@@ -116,7 +116,7 @@ export function ShowtimeList({
   const renderShowtime = (showtime: ShowtimeSummary) => (
     <Link
       key={showtime.id}
-      href={`/checkout?showtimeId=${encodeURIComponent(showtime.id)}`}
+      href={`/order?showtimeId=${encodeURIComponent(showtime.id)}`}
       className="
 				showtime-option
 			"

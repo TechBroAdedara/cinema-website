@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import "@cinema/ui/styles.css";
 import "../styles/globals.css";
 import { LocationProvider } from "@/components/location-context";
+import { CartProvider } from "@/components/cart-context";
 import { QueryProvider } from "@/providers/query-client-provider";
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <QueryProvider>
-          <LocationProvider>{children}</LocationProvider>
+          <LocationProvider><CartProvider>{children}</CartProvider></LocationProvider>
         </QueryProvider>
       </body>
     </html>

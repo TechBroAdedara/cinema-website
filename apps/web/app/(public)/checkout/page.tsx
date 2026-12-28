@@ -4,9 +4,10 @@ import { CheckoutEntry } from "@/components/checkout-entry";
 export default async function CheckoutPage({
   searchParams,
 }: {
-  searchParams: Promise<{ showtimeId?: string }>;
+  searchParams: Promise<{ showtimeId?: string; quantity?: string; promotionCode?: string }>;
 }) {
-  const { showtimeId } = await searchParams;
+  const { showtimeId, quantity, promotionCode } = await searchParams;
+  const requestedQuantity = Number(quantity ?? 1);
   return (
     <main
       className="
@@ -29,7 +30,9 @@ export default async function CheckoutPage({
         <p>Confirm your screening and choose how you’d like to continue.</p>
       </div>
       {showtimeId ? (
-        <CheckoutEntry showtimeId={showtimeId} />
+        <CheckoutEntry showtimeId={showtimeId} promotionCode={promotionCode?.slice(0, 32)} initialQuantity={
+          Number.isInteger(requestedQuantity) && requestedQuantity >= 1 && requestedQuantity <= 10 ? requestedQuantity : 1
+        } />
       ) : (
         <div
           className="
