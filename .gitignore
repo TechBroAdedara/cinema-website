@@ -11,3 +11,5 @@ prisma/generated/
 packages/database/src/generated/
 *.tsbuildinfo
 .DS_Store
+
+/docs/
