@@ -404,6 +404,9 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         data: { status: 'EXPIRED' },
       });
       if (!claimed.count) return;
+      if (booking.cartId) {
+        await tx.concessionReservation.updateMany({ where: { bookingId: id, status: 'HELD' }, data: { status: 'RELEASED' } });
+      }
       if (!holdId || !booking.hold) return;
       await tx.screeningSeat.updateMany({
         where: { id: { in: booking.hold.seatIds }, activeHoldId: holdId, state: 'HELD' },

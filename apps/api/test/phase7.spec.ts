@@ -31,6 +31,8 @@ function paymentFixture(expired = false) {
     screeningSeat: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     bookingSeat: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     ticket: { create: jest.fn().mockResolvedValue({}) },
+    bookingLine: { count: jest.fn().mockResolvedValue(0) },
+    concessionPickup: { create: jest.fn().mockResolvedValue({}) },
     outboxEvent: { create: jest.fn().mockResolvedValue({}), findFirst: jest.fn().mockResolvedValue(null) },
   };
   const prisma = { $transaction: (fn: (arg: typeof tx) => unknown) => fn(tx) } as unknown as PrismaService;
@@ -63,6 +65,19 @@ describe('Phase 7 payment confirmation', () => {
     const { service, tx } = paymentFixture();
     await expect(service.apply({ ...result, amountMinor: 1 })).rejects.toBeInstanceOf(ConflictException);
     expect(tx.ticket.create).not.toHaveBeenCalled();
+  });
+  it('issues one concession pickup reference with a confirmed cart booking', async () => {
+    const { service, tx } = paymentFixture();
+    tx.booking.findUniqueOrThrow.mockResolvedValue({
+      id: 'booking', status: 'PENDING_PAYMENT', holdId: null, quantity: 2,
+      expiresAt: new Date(Date.now() + 60_000), hold: { seatIds: [] }, seats: [],
+    } as never);
+    tx.bookingLine.count.mockResolvedValue(2);
+    await service.apply(result);
+    await service.apply(result);
+    expect(tx.ticket.create).toHaveBeenCalledTimes(2);
+    expect(tx.concessionPickup.create).toHaveBeenCalledTimes(1);
+    expect(tx.outboxEvent.create).toHaveBeenCalledTimes(1);
   });
 });
 

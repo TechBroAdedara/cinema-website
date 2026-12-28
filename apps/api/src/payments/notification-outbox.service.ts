@@ -52,6 +52,8 @@ export class NotificationOutboxService implements OnModuleInit, OnModuleDestroy 
           include: {
             seats: true,
             tickets: { orderBy: { createdAt: 'asc' } },
+            lines: true,
+            concessionPickup: true,
             showtime: { include: { movie: true, location: true, screen: true } },
           },
         });
@@ -68,6 +70,9 @@ export class NotificationOutboxService implements OnModuleInit, OnModuleDestroy 
           locationTimezone: showtime.location.timezone,
           screenName: showtime.screen.name,
           startsAt: showtime.startsAt,
+          pickupReference: booking.concessionPickup?.reference,
+          concessions: booking.lines.filter((line) => line.kind === 'CONCESSION')
+            .map((line) => ({ name: line.name, quantity: line.quantity })),
         };
         const confirmationTickets: ConfirmationTicket[] = booking.tickets.map((ticket, index) => {
           const seat = booking.seats[index];

@@ -26,9 +26,15 @@ export class AdmissionBookingsService {
       !token || createHash('sha256').update(token).digest('hex') !== booking.guestTokenHash) {
       throw new ForbiddenException('Booking belongs to another customer');
     }
-    const changed = await this.prisma.booking.updateMany({
-      where: { id: booking.id, status: 'PENDING_PAYMENT' },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), cancellationReason: 'Cancelled by customer' },
+    const changed = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.booking.updateMany({
+        where: { id: booking.id, status: 'PENDING_PAYMENT' },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancellationReason: 'Cancelled by customer' },
+      });
+      if (result.count && booking.cartId) {
+        await tx.concessionReservation.updateMany({ where: { bookingId: booking.id, status: 'HELD' }, data: { status: 'RELEASED' } });
+      }
+      return result;
     });
     if (!changed.count) throw new ConflictException('Booking cannot be cancelled');
     return { reference, status: 'CANCELLED' };

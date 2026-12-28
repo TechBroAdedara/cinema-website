@@ -58,8 +58,16 @@ export class PaymentConfirmationService {
       }
       const now = new Date();
       if (!booking.holdId) {
+        if (booking.cartId) {
+          await tx.concessionReservation.updateMany({ where: { bookingId: booking.id, status: 'HELD' }, data: { status: 'SOLD' } });
+        }
         for (let i = 0; i < booking.quantity; i++) {
           await tx.ticket.create({ data: { bookingId: booking.id, reference: `HT-${randomBytes(12).toString('hex').toUpperCase()}`, tokenNonce: this.tokens.newNonce() } });
+        }
+        if (await tx.bookingLine.count({ where: { bookingId: booking.id, kind: 'CONCESSION' } })) {
+          await tx.concessionPickup.create({ data: {
+            bookingId: booking.id, reference: `HP-${randomBytes(10).toString('hex').toUpperCase()}`,
+          } });
         }
         await tx.booking.update({ where: { id: booking.id }, data: { status: 'CONFIRMED' } });
         await tx.payment.update({ where: { id: payment.id }, data: { status: 'SUCCESS', paidAt: now } });

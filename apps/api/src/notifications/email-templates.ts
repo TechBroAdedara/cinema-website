@@ -175,6 +175,8 @@ export interface ConfirmationBooking {
   locationTimezone: string;
   screenName: string;
   startsAt: Date | string;
+  pickupReference?: string;
+  concessions?: { name: string; quantity: number }[];
 }
 
 function summaryRow(label: string, value: string): string {
@@ -240,6 +242,8 @@ export function bookingConfirmationEmail(input: {
     ${summaryRow('Cinema', `${booking.locationName} · ${booking.screenName}`)}
     ${summaryRow('Booking reference', booking.reference)}
     ${summaryRow('Tickets', String(booking.quantity))}
+    ${(booking.concessions ?? []).map((item) => summaryRow('Concession', `${item.quantity} × ${item.name}`)).join('')}
+    ${booking.pickupReference ? summaryRow('Pickup reference', booking.pickupReference) : ''}
     ${summaryRow('Total paid', formatMoney(booking.totalMinor, booking.currency))}
   </table>`;
 
@@ -256,6 +260,8 @@ export function bookingConfirmationEmail(input: {
     `When: ${showtime}`,
     `Cinema: ${booking.locationName} · ${booking.screenName}`,
     `Tickets: ${booking.quantity}`,
+    ...(booking.concessions ?? []).map((item) => `Concession: ${item.quantity} × ${item.name}`),
+    ...(booking.pickupReference ? [`Pickup reference: ${booking.pickupReference} (show at the cinema counter)`] : []),
     `Total paid: ${formatMoney(booking.totalMinor, booking.currency)}`,
     '',
     'Your tickets (the HTML version of this email includes a scannable QR code for each ticket):',

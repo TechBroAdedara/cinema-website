@@ -63,9 +63,13 @@ export class PaymentsService {
     const payment = await this.prisma.payment.findFirst({
       where: { bookingId: booking.id }, orderBy: { createdAt: 'desc' }, select: { status: true },
     });
+    const pickup = booking.status === 'CONFIRMED' ? await this.prisma.concessionPickup.findUnique({
+      where: { bookingId: booking.id }, select: { reference: true, status: true },
+    }) : null;
     return {
       bookingReference: booking.reference,
       bookingStatus: booking.status,
+      pickup,
       status: payment?.status ?? 'PENDING',
       confirmation: booking.status === 'CONFIRMED' ? 'CONFIRMED' :
         payment?.status === 'SUCCESS' ? 'REVIEW_REQUIRED' : 'PENDING',
