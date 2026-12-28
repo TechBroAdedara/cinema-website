@@ -33,7 +33,7 @@ export function TicketViewer() {
 	const [refundBusy, setRefundBusy] = useState(false);
 	const [refundBooking, setRefundBooking] = useState("");
 	const [reason, setReason] = useState("");
-	const { user } = useGetCurrentUser();
+	const { user, isLoading: userLoading } = useGetCurrentUser();
 
 	async function load(booking?: string) {
 		setLoading(true);
@@ -127,16 +127,17 @@ export function TicketViewer() {
 					>
 						Load account tickets
 					</button>
-					{!user && (
-						<Link
-							href="/auth/login?next=%2Ftickets"
-							className="
+					{!user ||
+						(userLoading && (
+							<Link
+								href="/auth/login?next=%2Ftickets"
+								className="
 								text-link
 							"
-						>
-							Sign in
-						</Link>
-					)}
+							>
+								Sign in
+							</Link>
+						))}
 				</div>
 				<form
 					onSubmit={(event) => {
