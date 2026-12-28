@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { Prisma, prisma } from '@cinema/database';
+import { seedConcessions } from './seed-concessions';
 
 const permissions = [
   'locations.create',
@@ -146,22 +147,6 @@ const seedLocations = [
     operatingHours: { open: '09:00', close: '23:00' },
     latitude: 6.5244,
     longitude: 3.3792,
-  },
-  {
-    name: 'Heritage Abuja',
-    branchCode: 'ABUJA001',
-    description: 'Abuja cinema',
-    streetAddress: '1 Heritage Avenue',
-    city: 'Abuja',
-    state: 'FCT',
-    country: 'Nigeria',
-    phone: '+2348010000002',
-    email: 'abuja@heritage.local',
-    timezone: 'Africa/Lagos',
-    currency: 'NGN',
-    operatingHours: { open: '09:00', close: '23:00' },
-    latitude: 9.0765,
-    longitude: 7.3986,
   },
 ] as const;
 
@@ -335,7 +320,7 @@ const fictionalDemoSlugs = [
 
 function buildFormulatedShowtimeFixtures(now: Date): Array<{ branchCode: string; movieSlug: string; startsAt: Date }> {
   const fixtures: Array<{ branchCode: string; movieSlug: string; startsAt: Date }> = [];
-  const branches = ['LAGOS001', 'ABUJA001'];
+  const branches = seedLocations.map((location) => location.branchCode);
   const nowShowingSlugs = seedMovies.filter((movie) => movie.status === 'NOW_SHOWING').map((movie) => movie.slug);
   const sessionHours = [9, 13, 17, 21];
 
@@ -359,13 +344,6 @@ function buildFormulatedShowtimeFixtures(now: Date): Array<{ branchCode: string;
 const seedScreens = [
   {
     branchCode: 'LAGOS001',
-    name: 'Screen 1',
-    number: 1,
-    type: 'STANDARD',
-    capacity: 6,
-  },
-  {
-    branchCode: 'ABUJA001',
     name: 'Screen 1',
     number: 1,
     type: 'STANDARD',
@@ -582,10 +560,10 @@ async function seedCmsContent(): Promise<void> {
       slug: 'contact',
       title: 'Contact Heritage Cinema',
       seoTitle: 'Contact Heritage Cinema',
-      seoDescription: 'Get in touch with Heritage Cinema or find directions to our Lagos and Abuja locations.',
+      seoDescription: 'Get in touch with Heritage Cinema or find directions to our Lagos location.',
       body: [
         'Have a question about a booking, a screening, or hosting an event? Reach out to our team at hello@heritagecinema.ng or call your nearest Heritage Cinema location.',
-        'Our Lagos and Abuja cinema pages include addresses, phone numbers, and directions to help you plan your visit.',
+        'Our Lagos cinema page includes addresses, phone numbers, and directions to help you plan your visit.',
       ] as Prisma.InputJsonValue,
     },
   ];
@@ -707,6 +685,8 @@ async function main() {
     });
     locationIds.set(location.branchCode, savedLocation.id);
 
+    await seedConcessions(savedLocation.id, savedLocation.currency);
+
     for (const price of defaultPriceAmounts) {
       await prisma.defaultPrice.upsert({
         where: {
@@ -812,7 +792,6 @@ async function main() {
   await seedCmsContent();
 
   const managerRole = await prisma.role.findUniqueOrThrow({ where: { name: 'LOCATION_MANAGER' } });
-  const staffRole = await prisma.role.findUniqueOrThrow({ where: { name: 'LOCATION_STAFF' } });
   const staffPassword = process.env.SEED_STAFF_PASSWORD ?? adminPassword;
   const staffPasswordHash = await bcrypt.hash(staffPassword, 12);
   const staffUsers = [
@@ -822,13 +801,6 @@ async function main() {
       lastName: 'Manager',
       branchCode: 'LAGOS001',
       role: managerRole,
-    },
-    {
-      email: (process.env.SEED_STAFF_EMAIL ?? 'staff.abuja@heritage.test').toLowerCase(),
-      firstName: 'Abuja',
-      lastName: 'Staff',
-      branchCode: 'ABUJA001',
-      role: staffRole,
     },
   ];
 
