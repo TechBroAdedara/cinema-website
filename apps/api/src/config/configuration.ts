@@ -9,6 +9,11 @@ const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
   COOKIE_SECRET: z.string().min(32),
+  COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  COOKIE_SECURE: z.preprocess(
+    (value) => (value === '' || value === undefined ? undefined : value),
+    z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
+  ),
   ACCESS_TOKEN_TTL: z.string().default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   APP_URL: z.string().url(),
@@ -26,6 +31,14 @@ const envSchema = z.object({
   EMAIL_PROVIDER_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().email().optional(),
   SMS_PROVIDER_API_KEY: z.string().min(1).optional(),
+}).superRefine((env, ctx) => {
+  if (env.COOKIE_SAMESITE === 'none' && env.COOKIE_SECURE === false) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['COOKIE_SECURE'],
+      message: 'COOKIE_SECURE must be true when COOKIE_SAMESITE is none',
+    });
+  }
 });
 
 export function envFilePaths(): string[] {
@@ -57,7 +70,8 @@ export function configuration() {
       cookieSecret: env.COOKIE_SECRET,
       accessTtl: env.ACCESS_TOKEN_TTL,
       refreshTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
-      cookieSecure: env.NODE_ENV === 'production',
+      cookieSameSite: env.COOKIE_SAMESITE,
+      cookieSecure: env.COOKIE_SECURE ?? (env.NODE_ENV === 'production' || env.COOKIE_SAMESITE === 'none'),
     },
     billing: {
       currency: env.DEFAULT_CURRENCY,
