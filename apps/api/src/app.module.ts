@@ -6,6 +6,8 @@ import { AuthModule } from './auth/auth.module';
 import { BannersModule } from './banners/banners.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { CmsModule } from './cms/cms.module';
+import { ConcessionsModule } from './concessions/concessions.module';
+import { CartsModule } from './carts/carts.module';
 import { DatabaseModule } from './database/database.module';
 import { MediaModule } from './media/media.module';
 import { MoviesModule } from './movies/movies.module';
@@ -46,6 +48,8 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     BookingsModule,
     PaymentsModule,
     CmsModule,
+    ConcessionsModule,
+    CartsModule,
     PromotionsModule,
     WebhooksModule,
   ],
