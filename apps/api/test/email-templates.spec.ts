@@ -3,6 +3,7 @@ import { EmailService } from '../src/notifications/email.service';
 import {
   bookingConfirmationEmail,
   escapeHtml,
+  passwordResetEmail,
   verificationCodeEmail,
   type ConfirmationBooking,
   type ConfirmationTicket,
@@ -46,6 +47,18 @@ describe('email templates', () => {
     expect(content.html).toContain('href="https://web.test/auth/register?email=a%40b.com"');
     expect(content.html).toContain('HERITAGE CINEMA');
     expect(content.text).toContain('123456');
+  });
+
+  it('renders the password reset link with a CTA button and plain-text fallback', () => {
+    const content = passwordResetEmail({
+      resetUrl: 'https://web.test/auth/reset-password?token=abc%2Bdef',
+      siteUrl: 'https://web.test',
+    });
+    expect(content.subject).toContain('Reset');
+    expect(content.html).toContain('Choose a new password &rarr;');
+    expect(content.html).toContain('href="https://web.test/auth/reset-password?token=abc%2Bdef"');
+    expect(content.html).toContain('24 hours');
+    expect(content.text).toContain('https://web.test/auth/reset-password?token=abc%2Bdef');
   });
 
   it('renders booking summary, one ticket card with inline QR per ticket, and a CTA', () => {

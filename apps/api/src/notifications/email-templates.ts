@@ -136,6 +136,28 @@ export function verificationCodeEmail(input: {
   };
 }
 
+export function passwordResetEmail(input: {
+  resetUrl: string;
+  siteUrl: string;
+}): EmailContent {
+  const bodyHtml = `<p style="margin:18px 0 0;font-family:${sans};font-size:14px;line-height:1.6;color:${COLORS.muted};">Use the button below to choose a new password for your Heritage Cinema account. This link expires in 24 hours and can only be used once.</p>
+  <p style="margin:16px 0 0;font-family:${sans};font-size:12px;line-height:1.6;color:${COLORS.muted};">If the button does not work, copy this link into your browser:<br><a href="${escapeHtml(input.resetUrl)}" style="color:${COLORS.accent};text-decoration:underline;">${escapeHtml(input.resetUrl)}</a></p>`;
+
+  return {
+    subject: 'Reset your Heritage Cinema password',
+    html: renderEmailLayout({
+      preheader: 'Choose a new password for your Heritage Cinema account',
+      heading: 'Reset your password',
+      intro: 'We received a request to reset your password.',
+      bodyHtml,
+      cta: { label: 'Choose a new password', url: input.resetUrl },
+      footnote: 'If you did not request a password reset, you can safely ignore this email. Your password will not change.',
+      siteUrl: input.siteUrl,
+    }),
+    text: `We received a request to reset your Heritage Cinema password.\n\nOpen this link within 24 hours to choose a new password:\n${input.resetUrl}\n\nIf you did not request a password reset, you can safely ignore this email. Your password will not change.`,
+  };
+}
+
 export interface ConfirmationTicket {
   reference: string;
   qrToken: string | null;

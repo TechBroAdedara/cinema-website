@@ -11,7 +11,7 @@ import type { AuthenticatedUser, AuthTokens } from '@cinema/shared-types';
 import jwt from 'jsonwebtoken';
 import { PrismaService } from '../database/prisma.service';
 import { EmailService } from '../notifications/email.service';
-import { verificationCodeEmail } from '../notifications/email-templates';
+import { passwordResetEmail, verificationCodeEmail } from '../notifications/email-templates';
 import { randomInt } from 'node:crypto';
 import { addDays, hashPassword, hashToken, newOpaqueToken, verifyPassword } from './token.util';
 import type { RegisterResult, RequestMetadata } from './auth-service.interface';
@@ -264,6 +264,7 @@ export class AuthService {
         expiresAt: addDays(new Date(), 1),
       },
     });
+    await this.deliverPasswordResetEmail(user.email, token);
   }
 
   async resetPassword(token: string, password: string): Promise<void> {
@@ -395,6 +396,39 @@ export class AuthService {
         throw new ServiceUnavailableException({
           code: 'EMAIL_DELIVERY_FAILED',
           message: 'Unable to send verification email',
+        });
+      }
+    }
+  }
+
+  private async deliverPasswordResetEmail(email: string, token: string): Promise<void> {
+    const nodeEnv = this.config.get<string>('app.nodeEnv');
+    if (nodeEnv === 'test') {
+      return;
+    }
+
+    const apiKey = this.config.get<string>('notifications.emailApiKey');
+    const from = this.config.get<string>('notifications.emailFrom');
+    if (!apiKey || !from) {
+      if (nodeEnv === 'production') {
+        throw new ServiceUnavailableException({
+          code: 'EMAIL_DELIVERY_UNAVAILABLE',
+          message: 'Password reset email is not configured',
+        });
+      }
+      return;
+    }
+
+    const siteUrl = this.config.getOrThrow<string>('app.url');
+    const resetUrl = `${siteUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
+    const content = passwordResetEmail({ resetUrl, siteUrl });
+    try {
+      await this.email.send({ to: email, subject: content.subject, html: content.html, text: content.text });
+    } catch {
+      if (nodeEnv === 'production') {
+        throw new ServiceUnavailableException({
+          code: 'EMAIL_DELIVERY_FAILED',
+          message: 'Unable to send password reset email',
         });
       }
     }
