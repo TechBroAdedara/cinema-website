@@ -55,6 +55,8 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 	const { locations, selectedLocation, setSelectedLocationId } =
 		useCinemaLocation();
 	const { user, isLoading: userLoading } = useGetCurrentUser();
+	const canCollect = Boolean(user && (user.isSuperAdmin || user.permissions.includes("concessions.fulfill") ||
+		Object.values(user.locationPermissions).some((permissions) => permissions.includes("concessions.fulfill"))));
 	const { pages: cmsPages } = useGetCmsPages();
 	const links = [
 		...staticLinks,
@@ -137,6 +139,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 				"
 			>
 				<CartTrigger />
+				{canCollect && <Link className="account-link" href="/staff/pickups">Pickups</Link>}
 				<label
 					className="
 						location-control
@@ -235,6 +238,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 						<Link href="/account" onClick={() => setMenuOpen(false)}>
 							{user ? accountName : "Account / tickets"}
 						</Link>
+						{canCollect && <Link href="/staff/pickups" onClick={() => setMenuOpen(false)}>Concession pickups</Link>}
 						<Link href="/movies" onClick={() => setMenuOpen(false)}>
 							Book tickets
 						</Link>

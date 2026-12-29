@@ -177,76 +177,98 @@ export function TicketViewer() {
 				{message && <p role="status">{message}</p>}
 			</section>
 			{loading && <TicketCardsSkeleton />}
-			{!loading &&
-				tickets.map((ticket) => {
-					const show = ticket.booking.showtime;
-					return (
-						<article
-							key={ticket.id}
-							className="
-								account-panel ticket-card
-							"
-						>
-							<div
+			<div
+				className="
+					gap-2
+					flex flex-col
+					mt-4
+				"
+			>
+				{!loading &&
+					tickets.map((ticket) => {
+						const show = ticket.booking.showtime;
+						return (
+							<article
+								key={ticket.id}
 								className="
-									ticket-card__details
+									account-panel ticket-card
 								"
 							>
-								<span
+								<div
 									className="
-										ticket-card__eyebrow
+										ticket-card__details
 									"
 								>
-									Admission ticket · {ticket.status}
-								</span>
-								<h2>{show.movie.title}</h2>
-								<p>
-									{show.location.name} · {show.screen.name}
-								</p>
-								<p>
-									{new Intl.DateTimeFormat("en-NG", {
-										dateStyle: "full",
-										timeStyle: "short",
-										timeZone: show.location.timezone,
-									}).format(new Date(show.startsAt))}
-								</p>
-								<p>General admission · {ticket.reference}</p>
-								{ticket.status === "VALID" && (
-									<div
+									<span
 										className="
-											ticket-card__actions
+											ticket-card__eyebrow
 										"
 									>
-										<button
-											onClick={() => setRefundBooking(ticket.booking.reference)}
+										Admission ticket · {ticket.status}
+									</span>
+									<h2>{show.movie.title}</h2>
+									<p>
+										{show.location.name} · {show.screen.name}
+									</p>
+									<p>
+										{new Intl.DateTimeFormat("en-NG", {
+											dateStyle: "full",
+											timeStyle: "short",
+											timeZone: show.location.timezone,
+										}).format(new Date(show.startsAt))}
+									</p>
+									<p>General admission · {ticket.reference}</p>
+									{ticket.status === "VALID" && (
+										<div
 											className="
-												hc-button hc-button--secondary
+												ticket-card__actions gap-2
+												flex
 											"
 										>
-											Request booking refund
-										</button>
-									</div>
-								)}
-							</div>
-							<div
-								className="
-									ticket-card__stub
-								"
-							>
-								{ticket.status === "VALID" ? (
-									<TicketQr reference={ticket.qrToken ?? ticket.reference} />
-								) : null}
-								<span
+											<button
+												onClick={() =>
+													setRefundBooking(ticket.booking.reference)
+												}
+												className="
+													hc-button hc-button--secondary
+												"
+											>
+												Request booking refund
+											</button>
+											<Link
+												href={"/receipt?booking=" + ticket.booking.reference}
+											>
+												<button
+													className="
+														hc-button hc-button--primary
+													"
+												>
+													View booking receipt
+												</button>
+											</Link>
+										</div>
+									)}
+								</div>
+								<div
 									className="
-										ticket-card__reference
+										ticket-card__stub
 									"
 								>
-									{ticket.reference}
-								</span>
-							</div>
-						</article>
-					);
-				})}
+									{ticket.status === "VALID" ? (
+										<TicketQr reference={ticket.qrToken ?? ticket.reference} />
+									) : null}
+									<span
+										className="
+											ticket-card__reference
+										"
+									>
+										{ticket.reference}
+									</span>
+								</div>
+							</article>
+						);
+					})}
+			</div>
 			{refundBooking && (
 				<section
 					className="

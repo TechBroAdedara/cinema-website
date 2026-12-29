@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { apiRequest } from "@/lib/api";
 
 type Detector = {
@@ -95,6 +96,7 @@ export function StaffScanner() {
   return (
     <section className="account-panel">
       <h1>Staff ticket scanner</h1>
+      <Link className="text-link" href="/staff/pickups">Concession pickups</Link>
       <form
         className="guest-form"
         onSubmit={(event) => {

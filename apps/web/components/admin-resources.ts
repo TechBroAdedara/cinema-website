@@ -87,6 +87,7 @@ export const resources: Record<string, Resource> = {
       { ...text("currency", "Currency", true), initial: "NGN" },
       json("operatingHours", "Operating hours", {}),
       select("status", "Status", ["ACTIVE", "INACTIVE", "MAINTENANCE"]),
+      bool("concessionOrderingEnabled", "Enable concession ordering pilot"),
     ],
   },
   movies: {
