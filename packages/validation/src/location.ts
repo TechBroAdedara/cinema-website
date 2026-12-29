@@ -6,7 +6,9 @@ const currencySchema = z.string().length(3).toUpperCase().default('NGN');
 export const createLocationSchema = z.object({
   concessionOrderingEnabled: z.boolean().optional(),
   name: z.string().trim().min(2).max(160),
-  branchCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,16}$/),
+  branchCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,16}$/, {
+    message: 'Use 2–16 letters, digits or hyphens without spaces.',
+  }),
   description: z.string().trim().max(2000).optional(),
   streetAddress: z.string().trim().min(2).max(255),
   city: z.string().trim().min(1).max(120),

@@ -1,7 +1,7 @@
 const { prisma } = require('@cinema/database');
 const { abuleEgbaSchedule: schedule } = require('./heritage-abule-egba-schedule.ts');
 
-const branchCode = 'ABULEEGBA-DEMO';
+const branchCode = 'ABULEEGBADEMO';
 const apply = process.argv.includes('--apply');
 
 async function main() {
@@ -20,6 +20,13 @@ async function main() {
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    const legacy = await tx.location.findUnique({ where: { branchCode: 'ABULEEGBA-DEMO' } });
+    if (legacy) {
+      if (legacy.name !== schedule.locationName || await tx.location.findUnique({ where: { branchCode } })) {
+        throw new Error('Review the existing Abule-Egba branch codes before importing.');
+      }
+      await tx.location.update({ where: { id: legacy.id }, data: { branchCode } });
+    }
     const location = await tx.location.upsert({
       where: { branchCode }, update: {},
       create: {

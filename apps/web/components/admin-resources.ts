@@ -74,7 +74,7 @@ export const resources: Record<string, Resource> = {
     statusPath: "PATCH",
     fields: [
       text("name", "Cinema name", true),
-      text("branchCode", "Branch code", true),
+      text("branchCode", "Branch code (2–16 letters, digits or hyphens)", true),
       { key: "description", label: "Description", type: "textarea" },
       text("streetAddress", "Street address", true),
       text("city", "City", true),
