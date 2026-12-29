@@ -33,10 +33,11 @@ Open the website at http://localhost:4001 and the API documentation at http://lo
 ### Develop with Compose Watch
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build --watch
+docker compose -f docker-compose.yml -f docker-compose.dev.yml build initialize
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --watch
 ```
 
-The API and website run in development mode with live reload. Shared package changes restart the application containers and rebuild the packages. Changes to dependencies, Prisma files, and build configuration rebuild the images. Database volumes remain in place. Stop with Ctrl+C, then run `docker compose down` if you want to remove the containers.
+The API, website, and initializer share the development image. It skips production application builds and builds shared packages once during image creation. Shared source changes restart the application containers and rebuild packages when their contents change. Changes to dependencies, Prisma files, and build configuration rebuild the images. Database volumes remain in place. Stop with Ctrl+C, then run `docker compose down` if you want to remove the containers.
 
 Run the command from the repository root. The development overlay must be used with the base Compose file. After adding a Prisma migration, apply it to the local database once the API container has rebuilt:
 

@@ -1,18 +1,20 @@
 x-cinema-dev-build: &cinema-dev-build
   context: .
-  dockerfile: docker/Dockerfile
-  args:
-    NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+  dockerfile: docker/Dockerfile.dev
 
 services:
+  initialize:
+    image: heritage-cinema-dev
+    build: *cinema-dev-build
   api:
+    image: heritage-cinema-dev
     build: *cinema-dev-build
     environment:
       NODE_ENV: development
-    command: ["sh", "-c", "pnpm build:packages && exec pnpm --filter @cinema/api dev"]
+    command: ["sh", "-c", "node docker/dev-packages.cjs && exec pnpm --filter @cinema/api dev"]
     develop:
       watch:
-        - action: sync
+        - action: rebuild
           path: ./apps/api/src
           target: /app/apps/api/src
         - action: rebuild
@@ -47,7 +49,9 @@ services:
         - action: rebuild
           path: ./tsconfig.base.json
         - action: rebuild
-          path: ./docker/Dockerfile
+          path: ./docker/Dockerfile.dev
+        - action: rebuild
+          path: ./docker/dev-packages.cjs
         - action: rebuild
           path: ./.dockerignore
         - action: rebuild
@@ -73,10 +77,11 @@ services:
         - action: rebuild
           path: ./packages/ui/tsconfig.build.json
   web:
+    image: heritage-cinema-dev
     build: *cinema-dev-build
     environment:
       NODE_ENV: development
-    command: ["sh", "-c", "pnpm build:packages && exec pnpm --filter @cinema/web dev"]
+    command: ["sh", "-c", "node docker/dev-packages.cjs && exec pnpm --filter @cinema/web dev"]
     develop:
       watch:
         - action: sync
@@ -134,7 +139,9 @@ services:
         - action: rebuild
           path: ./tsconfig.base.json
         - action: rebuild
-          path: ./docker/Dockerfile
+          path: ./docker/Dockerfile.dev
+        - action: rebuild
+          path: ./docker/dev-packages.cjs
         - action: rebuild
           path: ./.dockerignore
         - action: rebuild
