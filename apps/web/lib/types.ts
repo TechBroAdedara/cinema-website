@@ -48,7 +48,7 @@ export interface ShowtimeSummary {
   endsAt: string;
   availableSeats: number;
   availableTickets: number;
-  movie: Pick<MovieSummary, "id" | "title" | "slug">;
+  movie: Pick<MovieSummary, "id" | "title" | "slug"> & { posterUrl?: string | null };
   location: Pick<
     CinemaLocation,
     "id" | "name" | "city" | "currency" | "timezone"

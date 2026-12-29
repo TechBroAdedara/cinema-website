@@ -121,6 +121,39 @@
 .concession-card p { color: var(--hc-color-muted); margin: 0 0 0.75rem; }
 .concession-card strong { color: var(--hc-color-accent-strong); }
 
+.guest-form .hc-field .admin-field-error { color: #ff9c9c; font-size: .85rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
+.guest-form .hc-field [aria-invalid="true"] { border-color: #ff7777; }
+
+.home-showtimes { min-width: 0; }
+.home-showtimes__heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.25rem; }
+.home-showtimes__heading h2 { font-family: var(--hc-font-display); font-size: clamp(2rem, 4vw, 3rem); font-weight: 500; margin: 0; }
+.home-showtimes__heading p { color: var(--hc-color-muted); margin: .3rem 0 0; }
+.home-showtimes__controls { display: flex; align-items: stretch; gap: .5rem; }
+.home-showtimes__controls > button { flex: 0 0 auto; padding-inline: .8rem; }
+.home-showtimes__controls > button:disabled { opacity: .4; cursor: not-allowed; }
+.home-showtimes__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; flex: 1; min-width: 0; }
+.home-showtimes__days button { display: grid; gap: .25rem; justify-items: center; padding: .75rem .3rem; border: 1px solid var(--hc-color-border); border-radius: var(--hc-radius-md); background: var(--hc-color-surface); color: var(--hc-color-text); cursor: pointer; }
+.home-showtimes__days button span { font-size: .8rem; color: var(--hc-color-muted); }
+.home-showtimes__days button[aria-pressed="true"] { border-color: var(--hc-color-accent); background: var(--hc-color-surface-raised); color: var(--hc-color-accent-strong); }
+.home-showtimes__date { display: flex; align-items: center; gap: .75rem; margin: 1rem 0 1.5rem; color: var(--hc-color-muted); font-size: .9rem; }
+.home-showtimes__date input { color: var(--hc-color-text); background: var(--hc-color-surface); border: 1px solid var(--hc-color-border); border-radius: var(--hc-radius-sm); padding: .45rem; color-scheme: dark; }
+.home-showtimes__movies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.home-showtimes__movie { display: flex; align-items: start; gap: 1rem; padding: 1rem; border: 1px solid var(--hc-color-border); border-radius: var(--hc-radius-md); background: var(--hc-color-surface); min-width: 0; }
+.home-showtimes__poster { flex: 0 0 76px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--hc-radius-sm); background: var(--hc-color-surface-raised); }
+.home-showtimes__poster img { width: 100%; height: 100%; object-fit: cover; }
+.home-showtimes__movie > div { min-width: 0; }
+.home-showtimes__movie h3 { margin: 0 0 .7rem; font-size: 1.15rem; }
+.home-showtimes__times { display: flex; flex-wrap: wrap; gap: .5rem; }
+.home-showtimes__times .hc-button { font-size: .85rem; }
+.home-showtimes__times small { color: var(--hc-color-muted); }
+@media (max-width: 760px) {
+  .home-showtimes__movies { grid-template-columns: 1fr; }
+  .home-showtimes__days { display: flex; overflow-x: auto; padding-bottom: .3rem; }
+  .home-showtimes__days button { flex: 0 0 70px; }
+  .home-showtimes__controls { align-items: center; }
+  .home-showtimes__heading { align-items: start; flex-wrap: wrap; }
+}
+
 select {
   background: var(--hc-color-surface-raised);
   border: 1px solid var(--hc-color-border);
