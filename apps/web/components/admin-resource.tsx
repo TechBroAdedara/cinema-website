@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAdmin } from "./admin-context";
 import { AdminDialog, AdminState, useAdminQuery } from "./admin-ui";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, ApiError } from "@/lib/api";
 
 export type Field = {
   key: string;
@@ -56,6 +56,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
   const [uploading, setUploading] = useState(false);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const scope =
     resource.locationScoped && locationId
       ? `?locationId=${encodeURIComponent(locationId)}`
@@ -135,6 +136,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
     if (row === "new" && resource.locationScoped) next.locationId = locationId;
     setValues(next);
     setError("");
+    setFieldErrors({});
     setEditing(row);
   }
 
@@ -142,6 +144,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
     if (!editing) return;
     setBusy(true);
     setError("");
+    setFieldErrors({});
     try {
       const body: Record<string, unknown> = {};
       for (const field of resource.fields) {
@@ -153,7 +156,11 @@ export function AdminResource({ resource }: { resource: Resource }) {
           continue;
         const value = values[field.key];
         if (value === "" || value == null) {
-          if (field.required) throw new Error(`${field.label} is required.`);
+          if (field.required) {
+            setFieldErrors({ [field.key]: `${field.label} is required.` });
+            setError("Please correct the highlighted fields.");
+            return;
+          }
           if (resource.scopeMutations && editing !== "new" &&
             (field.key === "description" || field.key === "imageUrl" || field.key === "stockLimit")) {
             body[field.key] = null;
@@ -224,7 +231,18 @@ export function AdminResource({ resource }: { resource: Resource }) {
       setEditing(null);
       list.reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save.");
+      if (cause instanceof ApiError && cause.details.length) {
+        const mapped: Record<string, string> = {};
+        const other: string[] = [];
+        for (const detail of cause.details) {
+          const key = detail.path.split(".")[0];
+          if (resource.fields.some((field) => field.key === key)) {
+            mapped[key] = mapped[key] ? `${mapped[key]} ${detail.message}` : detail.message;
+          } else other.push(detail.message);
+        }
+        setFieldErrors(mapped);
+        setError([Object.keys(mapped).length ? "Please correct the highlighted fields." : "", ...other].filter(Boolean).join(" ") || cause.message);
+      } else setError(cause instanceof Error ? cause.message : "Unable to save.");
     } finally {
       setBusy(false);
     }
@@ -471,6 +489,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
 						guest-form
 					"
         >
+          {error && <p role="alert" className="inline-error">{error}</p>}
           {resource.fields
             .filter(
               (f) =>
@@ -482,8 +501,18 @@ export function AdminResource({ resource }: { resource: Resource }) {
             )
             .map((field) => {
               const value = values[field.key];
-              const change = (v: unknown) =>
+              const fieldError = fieldErrors[field.key];
+              const errorId = `admin-field-${field.key}-error`;
+              const accessibility = { "aria-invalid": Boolean(fieldError), "aria-describedby": fieldError ? errorId : undefined };
+              const change = (v: unknown) => {
                 setValues((old) => ({ ...old, [field.key]: v }));
+                setFieldErrors((old) => {
+                  if (!old[field.key]) return old;
+                  const next = { ...old };
+                  delete next[field.key];
+                  return next;
+                });
+              };
               return (
                 <label
                   key={field.key}
@@ -494,6 +523,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
                   <span>{field.label}</span>
                   {field.type === "multi" ? (
                     <select
+                      {...accessibility}
                       multiple
                       value={Array.isArray(value) ? value.map(String) : []}
                       onChange={(e) =>
@@ -511,6 +541,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
                   ) : field.type === "image" ? (
                     <>
                       <input
+                        {...accessibility}
                         required={field.required}
                         type="url"
                         value={String(value ?? "")}
@@ -530,6 +561,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
                     </>
                   ) : field.type === "select" ? (
                     <select
+                      {...accessibility}
                       required={field.required}
                       value={String(value ?? "")}
                       onChange={(e) => change(e.target.value)}
@@ -543,18 +575,21 @@ export function AdminResource({ resource }: { resource: Resource }) {
                     </select>
                   ) : field.type === "boolean" ? (
                     <input
+                      {...accessibility}
                       type="checkbox"
                       checked={Boolean(value)}
                       onChange={(e) => change(e.target.checked)}
                     />
                   ) : field.type === "textarea" || field.type === "json" ? (
                     <textarea
+                      {...accessibility}
                       required={field.required}
                       value={String(value ?? "")}
                       onChange={(e) => change(e.target.value)}
                     />
                   ) : (
                     <input
+                      {...accessibility}
                       required={field.required}
                       type={
                         field.type === "number" || field.type === "price"
@@ -567,10 +602,10 @@ export function AdminResource({ resource }: { resource: Resource }) {
                       onChange={(e) => change(e.target.value)}
                     />
                   )}
+                  {fieldError && <span id={errorId} className="admin-field-error">{fieldError}</span>}
                 </label>
               );
             })}
-          {error && <p role="alert">{error}</p>}
           <button
             disabled={busy || uploading}
             className="

@@ -11,11 +11,14 @@ const NO_REFRESH_PATHS = new Set([
   "/auth/email-verification/request",
 ]);
 
+export type ApiErrorDetail = { path: string; message: string };
+
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly details: ApiErrorDetail[] = [],
   ) {
     super(message);
     this.name = "ApiError";
@@ -75,7 +78,7 @@ async function performRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const payload = (await response.json().catch(() => null)) as {
     success: boolean;
     data?: T;
-    error?: { code?: string; message?: string };
+    error?: { code?: string; message?: string; details?: unknown };
   } | null;
 
   if (!response.ok || !payload?.success) {
@@ -83,6 +86,10 @@ async function performRequest<T>(path: string, init?: RequestInit): Promise<T> {
       payload?.error?.message ?? "Request failed",
       response.status,
       payload?.error?.code,
+      Array.isArray(payload?.error?.details)
+        ? payload.error.details.filter((detail): detail is ApiErrorDetail =>
+            detail != null && typeof detail.path === "string" && typeof detail.message === "string")
+        : [],
     );
   }
 
