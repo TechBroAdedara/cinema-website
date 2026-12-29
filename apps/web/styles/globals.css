@@ -185,6 +185,38 @@ select option:focus {
   width: 26px;
 }
 
+.payment-return {
+  width: min(100%, 640px);
+  margin-inline: auto;
+  min-width: 0;
+  display: grid;
+  gap: 1rem;
+}
+.payment-return h1 { margin: 0; line-height: 1.15; }
+.payment-return__status {
+  display: flex;
+  align-items: flex-start;
+  gap: .85rem;
+  padding: 1rem;
+  border: 1px solid var(--hc-color-border);
+  border-radius: var(--hc-radius-md);
+  background: var(--hc-color-surface-raised);
+}
+.payment-return__status > div { min-width: 0; }
+.payment-return__status p { margin: .3rem 0 0; color: var(--hc-color-muted); }
+.payment-return__details { display: grid; gap: .75rem; margin: 0; }
+.payment-return__details > div { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.payment-return__details dt { color: var(--hc-color-muted); }
+.payment-return__details dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.payment-return__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+@media (max-width: 600px) {
+  .payment-return { padding: 1rem; }
+  .payment-return__status { padding: .8rem; }
+  .payment-return__details > div { flex-direction: column; gap: .2rem; }
+  .payment-return__actions { flex-direction: column; }
+  .payment-return__actions .hc-button { width: 100%; }
+}
+
 @keyframes hc-spin {
   to {
     transform: rotate(360deg);

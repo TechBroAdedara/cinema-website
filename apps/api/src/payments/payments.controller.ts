@@ -19,9 +19,19 @@ export class PaymentsController {
     return this.payments.status(reference, token, user);
   }
 
+  @Post('bookings/:reference/payment-confirmation')
+  confirmReturn(@Param('reference') reference: string, @Headers('x-guest-token') token?: string, @CurrentUser(true) user?: AuthenticatedUser) {
+    return this.payments.confirmReturn(reference, token, user);
+  }
+
   @Get('bookings/:reference/tickets')
   tickets(@Param('reference') reference: string, @Headers('x-guest-token') token?: string, @CurrentUser(true) user?: AuthenticatedUser) {
     return this.payments.tickets(reference, token, user);
+  }
+
+  @Get('bookings/:reference/receipt')
+  receipt(@Param('reference') reference: string, @Headers('x-guest-token') token?: string, @CurrentUser(true) user?: AuthenticatedUser) {
+    return this.payments.receipt(reference, token, user);
   }
 
   @Get('me/tickets')
