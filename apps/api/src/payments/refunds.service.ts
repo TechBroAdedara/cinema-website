@@ -43,17 +43,23 @@ export class RefundsService {
         include: { payment: { include: { booking: { include: { seats: true } } } } },
       });
       if (!row) throw new NotFoundException('Refund not found');
+      await tx.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${row.payment.booking.id}::uuid FOR UPDATE`;
       const claimed = await tx.refund.updateMany({
         where: { id, status: 'REQUESTED' }, data: { status: approve ? 'APPROVED' : 'REJECTED', reviewedById: reviewerId },
       });
       if (!claimed.count) throw new ConflictException('Refund has already been reviewed');
       if (approve) {
         const bookingId = row.payment.booking.id;
+        const pickup = await tx.concessionPickup.findUnique({ where: { bookingId } });
+        if (pickup?.status === 'COLLECTED') throw new ConflictException('Collected concessions require manual refund review');
         const used = await tx.ticket.count({ where: { bookingId, status: 'USED' } });
         if (used) throw new ConflictException('Used tickets cannot be refunded');
         await tx.ticket.updateMany({ where: { bookingId, status: 'VALID' }, data: { status: 'CANCELLED' } });
         const usedAfter = await tx.ticket.count({ where: { bookingId, status: 'USED' } });
         if (usedAfter) throw new ConflictException('Used tickets cannot be refunded');
+        if (pickup?.status === 'PENDING') {
+          await tx.concessionPickup.update({ where: { id: pickup.id }, data: { status: 'CANCELLED' } });
+        }
       }
       return row;
     });
@@ -81,6 +87,9 @@ export class RefundsService {
       if (!claimed.count) return;
       await tx.payment.update({ where: { id: refund.paymentId }, data: { status: 'REFUNDED' } });
       await tx.ticket.updateMany({ where: { bookingId: refund.payment.booking.id }, data: { status: 'REFUNDED' } });
+      await tx.concessionReservation.updateMany({
+        where: { bookingId: refund.payment.booking.id, status: 'SOLD' }, data: { status: 'RELEASED' },
+      });
       await tx.booking.update({ where: { id: refund.payment.booking.id }, data: {
         status: 'CANCELLED', cancelledAt: new Date(), cancellationReason: 'Full payment refunded',
       } });

@@ -57,6 +57,12 @@ export class NotificationOutboxService implements OnModuleInit, OnModuleDestroy 
             showtime: { include: { movie: true, location: true, screen: true } },
           },
         });
+        if (booking.status !== 'CONFIRMED' || booking.concessionPickup?.status === 'CANCELLED') {
+          await this.prisma.outboxEvent.update({ where: { id: event.id }, data: {
+            status: 'PUBLISHED', publishedAt: new Date(), nextAttemptAt: null,
+          } });
+          return;
+        }
         const appUrl = this.config.getOrThrow<string>('app.url');
         const showtime = booking.showtime;
         const confirmationBooking: ConfirmationBooking = {

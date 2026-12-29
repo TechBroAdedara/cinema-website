@@ -17,7 +17,7 @@ describe('ConcessionsService', () => {
   beforeEach(() => jest.resetAllMocks());
 
   it('lists only available items in the active cinema currency for customers', async () => {
-    prisma.location.findFirst.mockResolvedValue({ id: 'cinema', currency: 'NGN' });
+    prisma.location.findFirst.mockResolvedValue({ id: 'cinema', currency: 'NGN', concessionOrderingEnabled: true });
     prisma.concessionItem.findMany.mockResolvedValue([item]);
     await expect(service.list('cinema', true)).resolves.toEqual([item]);
     expect(prisma.location.findFirst).toHaveBeenCalledWith(expect.objectContaining({
@@ -26,6 +26,12 @@ describe('ConcessionsService', () => {
     expect(prisma.concessionItem.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { locationId: 'cinema', isAvailable: true, currency: 'NGN' },
     }));
+  });
+
+  it('hides the public menu when the cinema pilot is disabled', async () => {
+    prisma.location.findFirst.mockResolvedValue({ id: 'cinema', currency: 'NGN', concessionOrderingEnabled: false });
+    await expect(service.list('cinema', true)).resolves.toEqual([]);
+    expect(prisma.concessionItem.findMany).not.toHaveBeenCalled();
   });
 
   it('uses the cinema currency when creating an item', async () => {

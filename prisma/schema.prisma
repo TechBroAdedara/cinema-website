@@ -362,6 +362,7 @@ model Location {
   latitude           Decimal?             @db.Decimal(10, 7)
   longitude          Decimal?             @db.Decimal(10, 7)
   status             LocationStatus       @default(ACTIVE)
+  concessionOrderingEnabled Boolean       @default(false)
   createdAt          DateTime             @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
   deletedAt          DateTime?            @db.Timestamptz(6)
@@ -834,6 +835,7 @@ model ConcessionPickup {
   reference   String    @unique @db.VarChar(32)
   status      String    @default("PENDING") @db.VarChar(16)
   collectedAt DateTime? @db.Timestamptz(6)
+  collectedById String? @db.Uuid
   booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 }
 

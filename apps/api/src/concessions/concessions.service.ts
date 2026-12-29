@@ -10,9 +10,10 @@ export class ConcessionsService {
   async list(locationId: string, publicOnly = false) {
     const location = await this.prisma.location.findFirst({
       where: { id: locationId, deletedAt: null, ...(publicOnly ? { status: 'ACTIVE' } : {}) },
-      select: { id: true, currency: true },
+      select: { id: true, currency: true, concessionOrderingEnabled: true },
     });
     if (!location) throw new NotFoundException('Cinema location not found');
+    if (publicOnly && !location.concessionOrderingEnabled) return [];
     return this.prisma.concessionItem.findMany({
       where: {
         locationId,

@@ -14,7 +14,7 @@ describe('CartsService', () => {
       id: 'show', locationId: 'cinema', movieId: 'movie', status: 'SCHEDULED',
       startsAt: new Date(Date.now() + 120_000),
       movie: { title: 'Film', slug: 'film' }, screen: { name: 'Screen 1', status: 'ACTIVE', deletedAt: null, capacity: 50 },
-      location: { name: 'Lagos', status: 'ACTIVE', deletedAt: null, currency: 'NGN', timezone: 'Africa/Lagos' },
+      location: { name: 'Lagos', status: 'ACTIVE', deletedAt: null, currency: 'NGN', timezone: 'Africa/Lagos', concessionOrderingEnabled: true },
       prices: [{ seatCategory: 'STANDARD', amountMinor: 500000, currency: 'NGN' }],
     },
     items: [{ quantity: 2, concessionItem: {
@@ -55,6 +55,15 @@ describe('CartsService', () => {
     const result = await service.get('cart', token);
     expect(result.canCheckout).toBe(false);
     expect(result.issues).toHaveLength(2);
+  });
+
+  it('blocks concession checkout while the cinema pilot is paused', async () => {
+    prisma.cart.findUnique.mockResolvedValue({
+      ...cart, showtime: { ...cart.showtime, location: { ...cart.showtime.location, concessionOrderingEnabled: false } },
+    });
+    const quote = await service.get('cart', token);
+    expect(quote.canCheckout).toBe(false);
+    expect(quote.issues).toContainEqual(expect.stringContaining('paused'));
   });
 
   it('rejects expired drafts', async () => {

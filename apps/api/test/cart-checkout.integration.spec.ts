@@ -7,6 +7,10 @@ import { AdmissionBookingsService } from '../src/bookings/admission-bookings.ser
 import { BookingsService } from '../src/bookings/bookings.service';
 import type { RedisService } from '../src/redis/redis.service';
 import { PaymentConfirmationService } from '../src/payments/payment-confirmation.service';
+import { PickupsService } from '../src/concessions/pickups.service';
+import { RefundsService } from '../src/payments/refunds.service';
+import type { PaymentsService } from '../src/payments/payments.service';
+import type { PaymentProvider } from '../src/payments/payment-provider';
 import type { TicketTokenService } from '../src/tickets/ticket-token.service';
 
 // Opt in with a disposable, migrated PostgreSQL database.
@@ -18,6 +22,11 @@ suite('Cart checkout integration', () => {
   const carts = new CartsService(prisma, promotions);
   const admissions = new AdmissionBookingsService(prisma, promotions);
   const payments = new PaymentConfirmationService(prisma, { newNonce: () => randomBytes(12).toString('base64url') } as unknown as TicketTokenService);
+  const pickups = new PickupsService(prisma);
+  const refunds = new RefundsService(prisma, {} as PaymentsService, {
+    refund: jest.fn().mockResolvedValue({ id: 'test-refund', processed: true }),
+  } as unknown as PaymentProvider);
+  let locationId: string | undefined;
   let screenId: string | undefined;
   const showIds: string[] = [];
   let itemId: string | undefined;
@@ -32,6 +41,7 @@ suite('Cart checkout integration', () => {
         const paymentIds = payments.map((p) => p.id);
         await db.outboxEvent.deleteMany({ where: { aggregateId: { in: [...ids, ...paymentIds] } } });
         await db.paymentEvent.deleteMany({ where: { paymentId: { in: paymentIds } } });
+        await db.refund.deleteMany({ where: { paymentId: { in: paymentIds } } });
         await db.payment.deleteMany({ where: { bookingId: { in: ids } } });
         await db.ticket.deleteMany({ where: { bookingId: { in: ids } } });
         await db.concessionPickup.deleteMany({ where: { bookingId: { in: ids } } });
@@ -43,11 +53,18 @@ suite('Cart checkout integration', () => {
       if (itemId) await db.concessionItem.delete({ where: { id: itemId } });
       if (showIds.length) await db.showtime.deleteMany({ where: { id: { in: showIds } } });
       if (screenId) await db.screen.delete({ where: { id: screenId } });
+      if (locationId) {
+        await db.outboxEvent.deleteMany({ where: { aggregateType: 'Location', aggregateId: locationId } });
+        await db.location.delete({ where: { id: locationId } });
+      }
     } finally { await db.$disconnect(); }
-  });
+  }, 30_000);
 
   it('serializes capacity, releases cancellation, and confirms a paid cart once', async () => {
-    const location = await db.location.findFirstOrThrow({ where: { status: 'ACTIVE', deletedAt: null } });
+    const location = await db.location.create({ data: { name: 'Pickup test', branchCode: randomBytes(8).toString('hex').toUpperCase(),
+      streetAddress: 'Test address', city: 'Lagos', state: 'Lagos', phone: '08010000000', email: 'test@example.com',
+      concessionOrderingEnabled: true } });
+    locationId = location.id;
     const movie = await db.movie.findFirstOrThrow();
     const screen = await db.screen.create({ data: { locationId: location.id, name: randomUUID(),
       number: Math.floor(1_000_000 + Math.random() * 1_000_000), capacity: 1 } });
@@ -120,5 +137,39 @@ suite('Cart checkout integration', () => {
     expect(await db.concessionReservation.findUniqueOrThrow({
       where: { bookingId_concessionItemId: { bookingId: expiredRecord.id, concessionItemId: item.id } },
     })).toMatchObject({ status: 'RELEASED' });
-  }, 30_000);
+
+    const pickup = await db.concessionPickup.findUniqueOrThrow({ where: { bookingId: record.id } });
+    const refund = await db.refund.create({ data: { paymentId: payment.id, reference: randomUUID(),
+      amountMinor: payment.amountMinor, currency: payment.currency, reason: 'Test review' } });
+    const actor = randomUUID();
+    await expect(pickups.collect(location.id, pickup.reference, actor)).rejects.toThrow('refund review');
+    await refunds.review(refund.id, location.id, actor, false);
+    const collections = await Promise.allSettled([
+      pickups.collect(location.id, pickup.reference, actor), pickups.collect(location.id, pickup.reference, actor),
+    ]);
+    expect(collections.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const afterCollection = await db.refund.create({ data: { paymentId: payment.id, reference: randomUUID(),
+      amountMinor: payment.amountMinor, currency: payment.currency, reason: 'Test collected refund' } });
+    await expect(refunds.review(afterCollection.id, location.id, actor, true)).rejects.toThrow('manual refund review');
+    expect(await pickups.metrics(location.id)).toMatchObject({ confirmed: 1, collected: 1, exceptions: 2, paymentReviews: 1 });
+
+    const retryDraft = await carts.create({ showtimeId: showIds[winner], quantity: 1 });
+    cartIds.push(retryDraft.cart.id);
+    const retryQuote = await carts.update(retryDraft.cart.id, { version: retryDraft.cart.version,
+      items: [{ itemId: item.id, quantity: 2 }] }, retryDraft.guestToken);
+    const retryBooking = await carts.checkout(retryQuote.id, { ...contact, version: retryQuote.version,
+      quoteKey: retryQuote.quoteKey }, randomUUID(), retryDraft.guestToken);
+    const retryRecord = await db.booking.findUniqueOrThrow({ where: { reference: retryBooking.reference } });
+    const retryPayment = await db.payment.create({ data: { bookingId: retryRecord.id, reference: `test-${randomUUID()}`,
+      provider: 'PAYSTACK', amountMinor: retryRecord.totalMinor, currency: retryRecord.currency } });
+    await payments.apply({ reference: retryPayment.reference, amountMinor: retryPayment.amountMinor,
+      currency: retryPayment.currency, status: 'SUCCESS' });
+    const retryRefund = await db.refund.create({ data: { paymentId: retryPayment.id, reference: randomUUID(),
+      amountMinor: retryPayment.amountMinor, currency: retryPayment.currency, reason: 'Test approved refund' } });
+    await refunds.review(retryRefund.id, location.id, actor, true);
+    expect(await db.concessionPickup.findUniqueOrThrow({ where: { bookingId: retryRecord.id } })).toMatchObject({ status: 'CANCELLED' });
+    expect(await db.concessionReservation.findUniqueOrThrow({
+      where: { bookingId_concessionItemId: { bookingId: retryRecord.id, concessionItemId: item.id } },
+    })).toMatchObject({ status: 'RELEASED' });
+  }, 60_000);
 });

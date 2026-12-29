@@ -33,6 +33,7 @@ const permissions = [
   'tickets.read',
   'tickets.validate',
   'tickets.cancel',
+  'concessions.fulfill',
   'customers.read',
   'customers.update',
   'promotions.create',
@@ -76,6 +77,7 @@ const rolePermissions: Record<string, string[]> = {
     'payments.read',
     'tickets.read',
     'tickets.validate',
+    'concessions.fulfill',
     'customers.read',
     'customers.update',
     'promotions.create',
@@ -89,6 +91,7 @@ const rolePermissions: Record<string, string[]> = {
     'audit.read',
   ],
   LOCATION_STAFF: [
+    'concessions.fulfill',
     'locations.read',
     'screens.read',
     'seats.read',
@@ -101,6 +104,7 @@ const rolePermissions: Record<string, string[]> = {
     'customers.read',
   ],
   CASHIER: [
+    'concessions.fulfill',
     'locations.read',
     'showtimes.read',
     'bookings.create',

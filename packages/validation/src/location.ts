@@ -4,6 +4,7 @@ const timezoneSchema = z.string().min(1).max(64).default('Africa/Lagos');
 const currencySchema = z.string().length(3).toUpperCase().default('NGN');
 
 export const createLocationSchema = z.object({
+  concessionOrderingEnabled: z.boolean().optional(),
   name: z.string().trim().min(2).max(160),
   branchCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,16}$/),
   description: z.string().trim().max(2000).optional(),

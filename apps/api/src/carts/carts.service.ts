@@ -146,6 +146,9 @@ export class CartsService {
   private async quote(cart: CartWithDetails, db: Prisma.TransactionClient | PrismaService = this.prisma) {
     const show = cart.showtime;
     const issues: string[] = [];
+    if (cart.items.length && !show.location.concessionOrderingEnabled) {
+      issues.push('Concession ordering is paused at this cinema. Remove food and drinks to continue.');
+    }
     const price = show.prices.find((p) => p.seatCategory === 'STANDARD' && p.currency === show.location.currency);
     if (show.status !== 'SCHEDULED' || show.startsAt <= new Date() ||
       show.location.status !== 'ACTIVE' || show.location.deletedAt ||
