@@ -16,6 +16,9 @@ export interface AdminLocation {
   id: string;
   name: string;
   branchCode: string;
+  currency?: string;
+  concessionOrderingEnabled?: boolean;
+  status?: string;
 }
 
 interface AdminContextValue {

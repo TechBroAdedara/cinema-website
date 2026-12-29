@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { useGetConcessions } from "@/hooks/concessions";
+import { useGetConcessions, type ConcessionItem } from "@/hooks/concessions";
 import { CartSummary, money, useCart } from "./cart-context";
 import { CartCheckout } from "./cart-checkout";
 
@@ -174,48 +174,15 @@ export function CartExperience({ review }: { review: boolean }) {
 											"
 										>
 											{menu.data.map((item) => (
-												<article
+												<ConcessionCartCard
 													key={item.id}
-													className="
-														concession-card
-													"
-												>
-													{item.imageUrl && (
-														<img src={item.imageUrl} alt="" loading="lazy" />
-													)}
-													<div
-														className="
-															concession-card__body
-														"
-													>
-														<span
-															className="
-																eyebrow
-															"
-														>
-															{item.category}
-														</span>
-														<h3>{item.name}</h3>
-														{item.description && <p>{item.description}</p>}
-														<strong>
-															{money(item.amountMinor, item.currency)}
-														</strong>
-														<button
-															disabled={
-																busy ||
-																(cart.items.find(
-																	(line) => line.itemId === item.id,
-																)?.quantity ?? 0) >= 20
-															}
-															onClick={() => addItem(item.id)}
-															className="
-																hc-button
-															"
-														>
-															Add to cart
-														</button>
-													</div>
-												</article>
+													item={item}
+													quantity={
+														cart.items.find((line) => line.itemId === item.id)?.quantity ?? 0
+													}
+													busy={busy}
+													onAdd={addItem}
+												/>
 											))}
 										</div>
 									)}
@@ -255,5 +222,57 @@ export function CartExperience({ review }: { review: boolean }) {
 				</>
 			)}
 		</main>
+	);
+}
+
+export function ConcessionCartCard({
+	item,
+	quantity,
+	busy,
+	onAdd,
+}: {
+	item: ConcessionItem;
+	quantity: number;
+	busy: boolean;
+	onAdd: (id: string) => void;
+}) {
+	return (
+		<article
+			className="
+				concession-card
+			"
+		>
+			{item.imageUrl && (
+				<img src={item.imageUrl} alt="" loading="lazy" />
+			)}
+			<div
+				className="
+					concession-card__body
+				"
+			>
+				<span
+					className="
+						eyebrow
+					"
+				>
+					{item.category}
+				</span>
+				<h3>{item.name}</h3>
+				{item.description && <p>{item.description}</p>}
+				<strong>
+					{money(item.amountMinor, item.currency)}
+				</strong>
+				<button
+					type="button"
+					disabled={busy || quantity >= 20}
+					onClick={() => onAdd(item.id)}
+					className="
+						hc-button
+					"
+				>
+					Add to cart
+				</button>
+			</div>
+		</article>
 	);
 }

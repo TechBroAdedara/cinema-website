@@ -12,6 +12,12 @@ const categories: { value: ConcessionCategory; label: string }[] = [
   { value: "OTHER", label: "Other" },
 ];
 
+export const CONCESSION_CATEGORIES = categories;
+
+export function concessionCategoryLabel(category: string) {
+  return categories.find((entry) => entry.value === category)?.label ?? category;
+}
+
 const tabs = [{ value: "ALL", label: "All items" }, ...categories] as const;
 type MenuTab = ConcessionCategory | "ALL";
 
@@ -33,13 +39,56 @@ const categoryPhotos: Record<ConcessionCategory, string> = {
   COMBO: "movie-combo", OTHER: "movie-combo",
 };
 
-function fallbackPhoto(item: ConcessionItem) {
+function fallbackPhoto(item: Pick<ConcessionItem, "sku" | "category">) {
   return `/concessions/${productPhotos[item.sku] ?? categoryPhotos[item.category]}.jpg`;
 }
 
-export function ConcessionsMenu() {
-  const { selectedLocation, isLocationsLoading } = useCinemaLocation();
-  const menu = useGetConcessions(selectedLocation?.id);
+export const concessionFallbackPhoto = fallbackPhoto;
+
+export function ConcessionMenuCard({ item }: { item: ConcessionItem }) {
+  return (
+    <article className="concession-card">
+      <img
+        src={item.imageUrl || fallbackPhoto(item)}
+        alt={`${item.name} concession`}
+        loading="lazy"
+        onError={(event) => {
+          const fallback = fallbackPhoto(item);
+          if (event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback;
+        }}
+      />
+      <div className="concession-card__body">
+        <span className="eyebrow">
+          {concessionCategoryLabel(item.category)}
+        </span>
+        <h2>{item.name}</h2>
+        {item.description && <p>{item.description}</p>}
+        <strong>
+          {new Intl.NumberFormat("en-NG", {
+            style: "currency",
+            currency: item.currency,
+          }).format(item.amountMinor / 100)}
+        </strong>
+      </div>
+    </article>
+  );
+}
+
+export function ConcessionsMenuContent({
+  items: allItems,
+  locationName,
+  highlightId,
+  loading = false,
+  error = "",
+  onRetry,
+}: {
+  items: ConcessionItem[];
+  locationName: string | null;
+  highlightId?: string;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+}) {
   const [category, setCategory] = useState<MenuTab>("ALL");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -53,7 +102,7 @@ export function ConcessionsMenu() {
     setCategory(tabs[next].value);
     tabRefs.current[next]?.focus();
   }
-  const items = (menu.data ?? []).filter(
+  const items = allItems.filter(
     (item) => category === "ALL" || item.category === category,
   );
 
@@ -63,8 +112,8 @@ export function ConcessionsMenu() {
         <span className="eyebrow">At the concession stand</span>
         <h1>Food &amp; drinks</h1>
         <p>
-          {selectedLocation
-            ? `Explore the menu at ${selectedLocation.name}.`
+          {locationName
+            ? `Explore the menu at ${locationName}.`
             : "Choose a cinema to explore its menu."}
         </p>
       </div>
@@ -88,14 +137,14 @@ export function ConcessionsMenu() {
         ))}
       </div>
       <div id="concession-panel" role="tabpanel" aria-labelledby={`concession-tab-${category}`} tabIndex={0}>
-      {isLocationsLoading || (selectedLocation && menu.isLoading) ? (
+      {loading ? (
         <p role="status">Loading the menu…</p>
-      ) : !selectedLocation ? (
+      ) : !locationName ? (
         <p>No cinema is currently selected.</p>
-      ) : menu.isError ? (
+      ) : error ? (
         <div role="alert">
-          <p>Unable to load the menu.</p>
-          <button className="hc-button" onClick={() => void menu.refetch()}>
+          <p>{error}</p>
+          <button className="hc-button" onClick={onRetry}>
             Try again
           </button>
         </div>
@@ -103,35 +152,33 @@ export function ConcessionsMenu() {
         <p>No items are currently available in this category.</p>
       ) : (
         <div className="concession-grid">
-          {items.map((item) => (
-            <article className="concession-card" key={item.id}>
-              <img
-                src={item.imageUrl || fallbackPhoto(item)}
-                alt={`${item.name} concession`}
-                loading="lazy"
-                onError={(event) => {
-                  const fallback = fallbackPhoto(item);
-                  if (event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback;
-                }}
-              />
-              <div className="concession-card__body">
-                <span className="eyebrow">
-                  {categories.find((entry) => entry.value === item.category)?.label}
-                </span>
-                <h2>{item.name}</h2>
-                {item.description && <p>{item.description}</p>}
-                <strong>
-                  {new Intl.NumberFormat("en-NG", {
-                    style: "currency",
-                    currency: item.currency,
-                  }).format(item.amountMinor / 100)}
-                </strong>
+          {items.map((item) =>
+            highlightId && item.id === highlightId ? (
+              <div key={item.id} className="concession-preview-highlight">
+                <ConcessionMenuCard item={item} />
               </div>
-            </article>
-          ))}
+            ) : (
+              <ConcessionMenuCard key={item.id} item={item} />
+            ),
+          )}
         </div>
       )}
       </div>
     </main>
+  );
+}
+
+export function ConcessionsMenu() {
+  const { selectedLocation, isLocationsLoading } = useCinemaLocation();
+  const menu = useGetConcessions(selectedLocation?.id);
+
+  return (
+    <ConcessionsMenuContent
+      items={menu.data ?? []}
+      locationName={selectedLocation?.name ?? null}
+      loading={isLocationsLoading || Boolean(selectedLocation && menu.isLoading)}
+      error={menu.isError ? "Unable to load the menu." : ""}
+      onRetry={() => void menu.refetch()}
+    />
   );
 }

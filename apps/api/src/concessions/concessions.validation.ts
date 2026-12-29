@@ -15,5 +15,13 @@ export const createConcessionSchema = concessionFields.extend({
   locationId: z.string().uuid(),
 });
 export const updateConcessionSchema = concessionFields.partial();
+export const syncConcessionsSchema = z.object({
+  locationId: z.string().uuid(),
+  targetLocationIds: z.array(z.string().uuid()).min(1, 'Choose at least one target location').max(50),
+  itemIds: z.array(z.string().uuid()).min(1, 'Choose at least one item to sync').max(1000).optional(),
+  mode: z.enum(['upsert', 'create-only']).default('upsert'),
+}).strict();
+
 export type CreateConcessionInput = z.infer<typeof concessionFields>;
 export type UpdateConcessionInput = z.infer<typeof updateConcessionSchema>;
+export type SyncConcessionsInput = z.infer<typeof syncConcessionsSchema>;

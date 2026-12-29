@@ -1157,8 +1157,8 @@ function MovieEditorSession({
                   <span className="movie-switch-row__text">
                     <strong>Featured film</strong>
                     <span>
-                      Featured films are ordered ahead of other titles in public
-                      listings and homepage hero fallbacks.
+                      Featured published films appear in the homepage hero
+                      slideshow and are ordered first in public listings.
                     </span>
                   </span>
                 </label>

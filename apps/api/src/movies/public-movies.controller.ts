@@ -17,6 +17,12 @@ export class PublicMoviesController {
     return this.moviesService.findPublicAll();
   }
 
+  @Get('movies/featured')
+  @ApiOperation({ summary: 'List featured movies' })
+  findFeaturedMovies() {
+    return this.moviesService.findFeatured();
+  }
+
   @Get('movies/:slug')
   @ApiOperation({ summary: 'Get a published movie by slug' })
   findMovie(@Param('slug') slug: string) {
@@ -27,11 +33,5 @@ export class PublicMoviesController {
   @ApiOperation({ summary: 'List movie genres' })
   findGenres() {
     return this.genresService.findAll();
-  }
-
-  @Get('movies/featured')
-  @ApiOperation({ summary: 'List featured movies' })
-  findFeaturedMovies() {
-    return this.moviesService.findFeatured();
   }
 }

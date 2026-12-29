@@ -14,6 +14,7 @@ export interface ConcessionItem {
   amountMinor: number;
   currency: string;
   isAvailable: boolean;
+  stockLimit?: number | null;
 }
 
 export function useGetConcessions(locationId?: string) {

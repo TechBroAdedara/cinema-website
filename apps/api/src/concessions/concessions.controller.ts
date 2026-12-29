@@ -1,13 +1,31 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '@cinema/shared-types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { LocationScopeGuard } from '../auth/location-scope.guard';
 import { PermissionGuard } from '../auth/permission.guard';
+import { CurrentUser } from '../common/current-user.decorator';
 import { LocationScope } from '../common/location-scope.decorator';
 import { Permissions } from '../common/permissions.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ConcessionsService } from './concessions.service';
-import { createConcessionSchema, updateConcessionSchema, type CreateConcessionInput, type UpdateConcessionInput } from './concessions.validation';
+import {
+  createConcessionSchema,
+  syncConcessionsSchema,
+  updateConcessionSchema,
+} from './concessions.validation';
 import type { z } from 'zod';
 
 @ApiTags('concessions-admin')
@@ -31,14 +49,34 @@ export class ConcessionsController {
     return this.concessions.create(locationId, item);
   }
 
+  @Post('sync')
+  @HttpCode(200)
+  @LocationScope('body.locationId')
+  sync(
+    @Body(new ZodValidationPipe(syncConcessionsSchema)) body: z.infer<typeof syncConcessionsSchema>,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.concessions.sync(user, body);
+  }
+
   @Patch(':id')
   @LocationScope('query.locationId')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('locationId', ParseUUIDPipe) locationId: string,
-    @Body(new ZodValidationPipe(updateConcessionSchema)) body: UpdateConcessionInput,
+    @Body(new ZodValidationPipe(updateConcessionSchema)) body: z.infer<typeof updateConcessionSchema>,
   ) {
     return this.concessions.update(locationId, id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(200)
+  @LocationScope('query.locationId')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('locationId', ParseUUIDPipe) locationId: string,
+  ) {
+    return this.concessions.remove(locationId, id);
   }
 }
 

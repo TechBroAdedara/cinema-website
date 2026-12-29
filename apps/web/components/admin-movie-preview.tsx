@@ -176,9 +176,11 @@ export function AdminMoviePreview({
             <>
               <HeroBanner movies={[movie]} banners={[]} />
               <p className="movie-preview-hero-caption">
-                {movie.status === "NOW_SHOWING" || movie.status === "COMING_SOON"
-                  ? "Homepage hero uses published films only when no active promotional banners are set. Uses the backdrop image (or poster when no backdrop is set)."
-                  : "Layout preview only — films in Draft or Archived status never appear on the public homepage."}
+                {movie.isFeatured &&
+                (movie.status === "NOW_SHOWING" ||
+                  movie.status === "COMING_SOON")
+                  ? "Featured published films appear in the homepage hero slideshow. Uses the backdrop image (or poster when no backdrop is set)."
+                  : "Layout preview only — homepage hero slides come from published films marked as Featured (falling back to published films when none are featured)."}
               </p>
             </>
           )}

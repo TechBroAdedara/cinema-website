@@ -7,7 +7,7 @@ import { HomeShowtimes } from "@/components/home-showtimes";
 import { OfferStrip } from "@/components/offer-strip";
 import { MovieGridSkeleton } from "@/components/skeletons";
 import { useGetBanners } from "@/hooks/banners";
-import { useGetMovies } from "@/hooks/movies";
+import { useGetFeaturedMovies, useGetMovies } from "@/hooks/movies";
 
 export default function HomePage() {
   const { selectedLocation } = useCinemaLocation();
@@ -15,6 +15,8 @@ export default function HomePage() {
     selectedLocation?.id,
   );
   const { movies, isLoading } = useGetMovies();
+  const { featuredMovies, isLoading: featuredLoading } = useGetFeaturedMovies();
+  const heroMovies = featuredMovies.length ? featuredMovies : movies;
   const comingSoon = movies.filter((movie) => movie.status === "COMING_SOON");
 
   return (
@@ -30,9 +32,9 @@ export default function HomePage() {
 				"
       >
         <HeroBanner
-          movies={movies}
+          movies={heroMovies}
           banners={banners}
-          loading={isLoading || bannersLoading}
+          loading={isLoading || featuredLoading || bannersLoading}
         />
       </section>
       <section

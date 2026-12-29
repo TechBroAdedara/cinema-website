@@ -25,27 +25,27 @@ function toSlides(
   movies: MovieSummary[],
   banners: BannerSummary[],
 ): HeroSlide[] {
-  if (banners.length) {
-    return banners
-      .filter((banner) => banner.desktopImageUrl)
-      .map((banner) => ({
-        id: banner.id,
-        title: banner.title,
-        description: null,
-        imageUrl: banner.desktopImageUrl,
-        href: banner.linkUrl ?? "/movies",
-        label: "Featured at Heritage",
-      }));
+  if (movies.length) {
+    return movies.map((movie) => ({
+      id: movie.id,
+      title: movie.title,
+      description: movie.synopsis,
+      imageUrl: movie.backdropUrl ?? movie.posterUrl,
+      href: `/movies/${movie.slug}`,
+      label: "Featured Movie",
+    }));
   }
 
-  return movies.map((movie) => ({
-    id: movie.id,
-    title: movie.title,
-    description: movie.synopsis,
-    imageUrl: movie.backdropUrl ?? movie.posterUrl,
-    href: `/movies/${movie.slug}`,
-    label: "Featured Movie",
-  }));
+  return banners
+    .filter((banner) => banner.desktopImageUrl)
+    .map((banner) => ({
+      id: banner.id,
+      title: banner.title,
+      description: null,
+      imageUrl: banner.desktopImageUrl,
+      href: banner.linkUrl ?? "/movies",
+      label: "Featured at Heritage",
+    }));
 }
 
 export default function HeroBanner({
