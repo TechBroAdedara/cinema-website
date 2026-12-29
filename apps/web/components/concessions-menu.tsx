@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useGetConcessions, type ConcessionCategory } from "@/hooks/concessions";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { useGetConcessions, type ConcessionCategory, type ConcessionItem } from "@/hooks/concessions";
 import { useCinemaLocation } from "./location-context";
 
 const categories: { value: ConcessionCategory; label: string }[] = [
@@ -12,10 +12,47 @@ const categories: { value: ConcessionCategory; label: string }[] = [
   { value: "OTHER", label: "Other" },
 ];
 
+const tabs = [{ value: "ALL", label: "All items" }, ...categories] as const;
+type MenuTab = ConcessionCategory | "ALL";
+
+const productPhotos: Record<string, string> = {
+  "DEMO-POP": "classic-popcorn",
+  "DEMO-POP-L": "large-popcorn",
+  "DEMO-POP-C": "caramel-popcorn",
+  "DEMO-DRINK": "fountain-drink",
+  "DEMO-WATER": "bottled-water",
+  "DEMO-JUICE": "fruit-juice",
+  "DEMO-NACHOS": "nachos",
+  "DEMO-HOTDOG": "hot-dog",
+  "DEMO-COMBO": "movie-combo",
+  "DEMO-DOUBLE": "double-combo",
+};
+
+const categoryPhotos: Record<ConcessionCategory, string> = {
+  POPCORN: "classic-popcorn", DRINK: "fountain-drink", SNACK: "nachos",
+  COMBO: "movie-combo", OTHER: "movie-combo",
+};
+
+function fallbackPhoto(item: ConcessionItem) {
+  return `/concessions/${productPhotos[item.sku] ?? categoryPhotos[item.category]}.jpg`;
+}
+
 export function ConcessionsMenu() {
   const { selectedLocation, isLocationsLoading } = useCinemaLocation();
   const menu = useGetConcessions(selectedLocation?.id);
-  const [category, setCategory] = useState<ConcessionCategory | "ALL">("ALL");
+  const [category, setCategory] = useState<MenuTab>("ALL");
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next: number;
+    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    setCategory(tabs[next].value);
+    tabRefs.current[next]?.focus();
+  }
   const items = (menu.data ?? []).filter(
     (item) => category === "ALL" || item.category === category,
   );
@@ -31,19 +68,26 @@ export function ConcessionsMenu() {
             : "Choose a cinema to explore its menu."}
         </p>
       </div>
-      <div className="concession-filters" aria-label="Menu categories">
-        {[{ value: "ALL", label: "All items" }, ...categories].map((entry) => (
+      <div className="concession-filters" role="tablist" aria-label="Menu categories">
+        {tabs.map((entry, index) => (
           <button
             key={entry.value}
+            ref={(element) => { tabRefs.current[index] = element; }}
+            id={`concession-tab-${entry.value}`}
+            role="tab"
             type="button"
             className="hc-button"
-            aria-pressed={category === entry.value}
-            onClick={() => setCategory(entry.value as ConcessionCategory | "ALL")}
+            aria-selected={category === entry.value}
+            aria-controls="concession-panel"
+            tabIndex={category === entry.value ? 0 : -1}
+            onKeyDown={(event) => handleTabKey(event, index)}
+            onClick={() => setCategory(entry.value)}
           >
             {entry.label}
           </button>
         ))}
       </div>
+      <div id="concession-panel" role="tabpanel" aria-labelledby={`concession-tab-${category}`} tabIndex={0}>
       {isLocationsLoading || (selectedLocation && menu.isLoading) ? (
         <p role="status">Loading the menu…</p>
       ) : !selectedLocation ? (
@@ -61,7 +105,15 @@ export function ConcessionsMenu() {
         <div className="concession-grid">
           {items.map((item) => (
             <article className="concession-card" key={item.id}>
-              {item.imageUrl && <img src={item.imageUrl} alt="" loading="lazy" />}
+              <img
+                src={item.imageUrl || fallbackPhoto(item)}
+                alt={`${item.name} concession`}
+                loading="lazy"
+                onError={(event) => {
+                  const fallback = fallbackPhoto(item);
+                  if (event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback;
+                }}
+              />
               <div className="concession-card__body">
                 <span className="eyebrow">
                   {categories.find((entry) => entry.value === item.category)?.label}
@@ -79,6 +131,7 @@ export function ConcessionsMenu() {
           ))}
         </div>
       )}
+      </div>
     </main>
   );
 }

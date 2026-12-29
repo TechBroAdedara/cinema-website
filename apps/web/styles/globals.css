@@ -95,7 +95,7 @@
   gap: 0.6rem;
   margin-bottom: 1.5rem;
 }
-.concession-filters [aria-pressed="true"] {
+.concession-filters [aria-selected="true"] {
   border-color: var(--hc-color-accent);
   color: var(--hc-color-accent-strong);
 }
@@ -111,6 +111,7 @@
   background: var(--hc-color-surface);
 }
 .concession-card img {
+  display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
