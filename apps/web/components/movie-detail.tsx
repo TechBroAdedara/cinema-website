@@ -4,22 +4,15 @@ import Link from "next/link";
 import { ShowtimeList } from "@/components/showtime-list";
 import { MovieDetailSkeleton } from "@/components/skeletons";
 import { useGetMovie } from "@/hooks/movies";
+import type { MovieSummary } from "@/lib/types";
 
-export function MovieDetail({ slug }: { slug: string }) {
-  const { movie, isLoading, isError } = useGetMovie(slug);
-  if (isLoading) return <MovieDetailSkeleton />;
-  if (isError || !movie)
-    return (
-      <main className="hc-container page-content">
-        <div className="empty-state">
-          This movie could not be found.
-          <p>
-            <Link href="/movies">Browse movies</Link>
-          </p>
-        </div>
-      </main>
-    );
-
+export function MovieDetailView({
+  movie,
+  preview = false,
+}: {
+  movie: MovieSummary;
+  preview?: boolean;
+}) {
   return (
     <main>
       <section
@@ -41,7 +34,9 @@ export function MovieDetail({ slug }: { slug: string }) {
           </span>
           <h1>{movie.title}</h1>
           <div className="movie-meta">
-            <span>{movie.durationMinutes} min</span>
+            <span>
+              {movie.durationMinutes > 0 ? `${movie.durationMinutes} min` : "Runtime TBC"}
+            </span>
             {movie.ageClassification ? (
               <span>{movie.ageClassification}</span>
             ) : null}
@@ -102,9 +97,42 @@ export function MovieDetail({ slug }: { slug: string }) {
         <div className="screening-panel">
           <span className="eyebrow">Find a session</span>
           <h2>Choose a time</h2>
-          <ShowtimeList movieId={movie.id} />
+          {preview ? (
+            <div className="empty-state movie-preview-showtimes">
+              <strong>
+                {movie.status === "NOW_SHOWING" || movie.status === "COMING_SOON"
+                  ? "Showtimes appear here once scheduled"
+                  : "Showtimes are not visible to guests yet"}
+              </strong>
+              <p>
+                {movie.status === "NOW_SHOWING" || movie.status === "COMING_SOON"
+                  ? "Guests see available dates, screening times and booking buttons for this film here once sessions have been scheduled."
+                  : "Guests can browse showtimes and book tickets once this film is set to Now showing or Coming soon and sessions have been scheduled."}
+              </p>
+            </div>
+          ) : (
+            <ShowtimeList movieId={movie.id} />
+          )}
         </div>
       </section>
     </main>
   );
+}
+
+export function MovieDetail({ slug }: { slug: string }) {
+  const { movie, isLoading, isError } = useGetMovie(slug);
+  if (isLoading) return <MovieDetailSkeleton />;
+  if (isError || !movie)
+    return (
+      <main className="hc-container page-content">
+        <div className="empty-state">
+          This movie could not be found.
+          <p>
+            <Link href="/movies">Browse movies</Link>
+          </p>
+        </div>
+      </main>
+    );
+
+  return <MovieDetailView movie={movie} />;
 }

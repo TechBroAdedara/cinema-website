@@ -28,7 +28,7 @@ export function MovieCard({ movie }: { movie: MovieSummary }) {
             <Link href={`/movies/${movie.slug}`}>{movie.title}</Link>
           </h3>
           <p>
-            {movie.durationMinutes} min
+            {movie.durationMinutes > 0 ? `${movie.durationMinutes} min` : "Runtime TBC"}
             {movie.ageClassification ? ` · ${movie.ageClassification}` : ""}
           </p>
         </div>
