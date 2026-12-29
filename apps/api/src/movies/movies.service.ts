@@ -118,7 +118,9 @@ export class MoviesService {
           data: {
             ...rest,
             ...(slug ? { slug } : {}),
-            ...(releaseDate === undefined ? {} : { releaseDate: new Date(releaseDate) }),
+            ...(releaseDate === undefined
+              ? {}
+              : { releaseDate: releaseDate ? new Date(releaseDate) : null }),
           },
           include: movieInclude,
         });

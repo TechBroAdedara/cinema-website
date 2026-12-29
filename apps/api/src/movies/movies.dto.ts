@@ -57,8 +57,32 @@ export class UpdateMovieDto {
   @ApiPropertyOptional({ example: 'A summer adventure.' })
   synopsis?: string;
 
+  @ApiPropertyOptional({ example: 'https://res.cloudinary.com/demo/image/upload/poster.jpg', nullable: true })
+  posterUrl?: string | null;
+
+  @ApiPropertyOptional({ example: 'https://res.cloudinary.com/demo/image/upload/backdrop.jpg', nullable: true })
+  backdropUrl?: string | null;
+
+  @ApiPropertyOptional({ example: 'https://youtu.be/example', nullable: true })
+  trailerUrl?: string | null;
+
   @ApiPropertyOptional({ example: 118 })
   durationMinutes?: number;
+
+  @ApiPropertyOptional({ example: 'Ada Director', nullable: true })
+  director?: string | null;
+
+  @ApiPropertyOptional({ type: [String] })
+  cast?: string[];
+
+  @ApiPropertyOptional({ example: '2026-07-01', nullable: true })
+  releaseDate?: string | null;
+
+  @ApiPropertyOptional({ example: 'PG-13', nullable: true })
+  ageClassification?: string | null;
+
+  @ApiPropertyOptional({ example: 'EN' })
+  language?: string;
 
   @ApiPropertyOptional({ enum: ['DRAFT', 'COMING_SOON', 'NOW_SHOWING', 'ARCHIVED'] })
   status?: string;
