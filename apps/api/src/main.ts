@@ -17,7 +17,7 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService);
 
   app.enableCors({
-    origin: [config.getOrThrow<string>('app.url')],
+    origin: [config.getOrThrow<string>('app.url'),],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'Idempotency-Key', 'X-Guest-Token'],
