@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useAdmin } from "./admin-context";
 import { AdminDialog, AdminState, useAdminQuery } from "./admin-ui";
+import { AdminMovieEditor } from "./admin-movie-editor";
 import { apiRequest, ApiError } from "@/lib/api";
+import type { MovieSummary } from "@/lib/types";
 
 export type Field = {
   key: string;
@@ -47,6 +49,13 @@ function labelOf(row: Row) {
   }
   return String(row.name ?? row.title ?? row.reference ?? row.id);
 }
+
+const MOVIE_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  COMING_SOON: "Coming soon",
+  NOW_SHOWING: "Now showing",
+  ARCHIVED: "Archived",
+};
 
 export function AdminResource({ resource }: { resource: Resource }) {
   const { locationId, can, notify } = useAdmin();
@@ -367,7 +376,7 @@ export function AdminResource({ resource }: { resource: Resource }) {
 							hc-button hc-button--primary
 						"
           >
-            Create record
+            {resource.path === "/movies" ? "Add movie" : "Create record"}
           </button>
         )}
       </div>
@@ -408,17 +417,71 @@ export function AdminResource({ resource }: { resource: Resource }) {
                 )
                 .map((r) => (
                   <tr key={r.id}>
-                    <td>{labelOf(r)}</td>
-                    <td>
-                      {String(
-                        r.status ??
-                          (r.isActive === undefined
-                            ? "—"
-                            : r.isActive
-                              ? "Active"
-                              : "Inactive"),
-                      )}
-                    </td>
+                    {resource.path === "/movies" ? (
+                      <>
+                        <td>
+                          <div className="admin-movie-cell">
+                            {typeof r.posterUrl === "string" && r.posterUrl ? (
+                              <img
+                                src={r.posterUrl}
+                                alt=""
+                                className="admin-movie-thumb"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <span
+                                className="admin-movie-thumb admin-movie-thumb--empty"
+                                aria-hidden="true"
+                              >
+                                {String(r.title ?? "M").slice(0, 1)}
+                              </span>
+                            )}
+                            <div className="admin-movie-cell__text">
+                              <strong>{labelOf(r)}</strong>
+                              <span>
+                                {[
+                                  r.durationMinutes
+                                    ? `${r.durationMinutes} min`
+                                    : "",
+                                  r.releaseDate
+                                    ? String(r.releaseDate).slice(0, 10)
+                                    : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ") || "No release date set"}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <span
+                            className={`admin-status-pill admin-status-pill--${String(r.status ?? "").toLowerCase()}`}
+                          >
+                            {MOVIE_STATUS_LABELS[String(r.status)] ??
+                              String(r.status ?? "—")}
+                          </span>
+                          {r.isFeatured ? (
+                            <span className="admin-movie-featured-tag">
+                              Featured
+                            </span>
+                          ) : null}
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td>{labelOf(r)}</td>
+                        <td>
+                          {String(
+                            r.status ??
+                              (r.isActive === undefined
+                                ? "—"
+                                : r.isActive
+                                  ? "Active"
+                                  : "Inactive"),
+                          )}
+                        </td>
+                      </>
+                    )}
                     <td>
                       {can(
                         resource.managePermission ??
@@ -471,151 +534,172 @@ export function AdminResource({ resource }: { resource: Resource }) {
           </table>
         </div>
       </AdminState>
-      <AdminDialog
-        title={
-          editing === "new"
-            ? `Create ${resource.title}`
-            : `Edit ${resource.title}`
-        }
-        open={Boolean(editing)}
-        onClose={() => setEditing(null)}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
+      {resource.path === "/movies" ? (
+        <AdminMovieEditor
+          open={Boolean(editing)}
+          movie={editing}
+          genres={(genres.data ?? []).map((g) => ({
+            id: g.id,
+            name: String(g.name ?? ""),
+            slug: typeof g.slug === "string" ? g.slug : undefined,
+          }))}
+          genresLoading={genres.loading}
+          genresError={genres.error}
+          onRetryGenres={genres.reload}
+          siblingMovies={(list.data ?? []) as unknown as MovieSummary[]}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            list.reload();
           }}
-          className="
-						guest-form
-					"
+        />
+      ) : (
+        <AdminDialog
+          title={
+            editing === "new"
+              ? `Create ${resource.title}`
+              : `Edit ${resource.title}`
+          }
+          open={Boolean(editing)}
+          onClose={() => setEditing(null)}
         >
-          {error && <p role="alert" className="inline-error">{error}</p>}
-          {resource.fields
-            .filter(
-              (f) =>
-                !(
-                  editing !== "new" &&
-                  f.key === "locationId" &&
-                  (resource.createPath || resource.scopeMutations)
-                ),
-            )
-            .map((field) => {
-              const value = values[field.key];
-              const fieldError = fieldErrors[field.key];
-              const errorId = `admin-field-${field.key}-error`;
-              const accessibility = { "aria-invalid": Boolean(fieldError), "aria-describedby": fieldError ? errorId : undefined };
-              const change = (v: unknown) => {
-                setValues((old) => ({ ...old, [field.key]: v }));
-                setFieldErrors((old) => {
-                  if (!old[field.key]) return old;
-                  const next = { ...old };
-                  delete next[field.key];
-                  return next;
-                });
-              };
-              return (
-                <label
-                  key={field.key}
-                  className="
-										hc-field
-									"
-                >
-                  <span>{field.label}</span>
-                  {field.type === "multi" ? (
-                    <select
-                      {...accessibility}
-                      multiple
-                      value={Array.isArray(value) ? value.map(String) : []}
-                      onChange={(e) =>
-                        change(
-                          Array.from(e.target.selectedOptions, (o) => o.value),
-                        )
-                      }
-                    >
-                      {options(field).map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : field.type === "image" ? (
-                    <>
-                      <input
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+            className="
+  						guest-form
+  					"
+          >
+            {error && <p role="alert" className="inline-error">{error}</p>}
+            {resource.fields
+              .filter(
+                (f) =>
+                  !(
+                    editing !== "new" &&
+                    f.key === "locationId" &&
+                    (resource.createPath || resource.scopeMutations)
+                  ),
+              )
+              .map((field) => {
+                const value = values[field.key];
+                const fieldError = fieldErrors[field.key];
+                const errorId = `admin-field-${field.key}-error`;
+                const accessibility = { "aria-invalid": Boolean(fieldError), "aria-describedby": fieldError ? errorId : undefined };
+                const change = (v: unknown) => {
+                  setValues((old) => ({ ...old, [field.key]: v }));
+                  setFieldErrors((old) => {
+                    if (!old[field.key]) return old;
+                    const next = { ...old };
+                    delete next[field.key];
+                    return next;
+                  });
+                };
+                return (
+                  <label
+                    key={field.key}
+                    className="
+  										hc-field
+  									"
+                  >
+                    <span>{field.label}</span>
+                    {field.type === "multi" ? (
+                      <select
+                        {...accessibility}
+                        multiple
+                        value={Array.isArray(value) ? value.map(String) : []}
+                        onChange={(e) =>
+                          change(
+                            Array.from(e.target.selectedOptions, (o) => o.value),
+                          )
+                        }
+                      >
+                        {options(field).map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : field.type === "image" ? (
+                      <>
+                        <input
+                          {...accessibility}
+                          required={field.required}
+                          type="url"
+                          value={String(value ?? "")}
+                          onChange={(e) => change(e.target.value)}
+                        />
+                        {can("media.sign") && (
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploading}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) void uploadImage(field, file);
+                            }}
+                          />
+                        )}
+                      </>
+                    ) : field.type === "select" ? (
+                      <select
                         {...accessibility}
                         required={field.required}
-                        type="url"
+                        value={String(value ?? "")}
+                        onChange={(e) => change(e.target.value)}
+                      >
+                        <option value="">Select</option>
+                        {options(field).map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : field.type === "boolean" ? (
+                      <input
+                        {...accessibility}
+                        type="checkbox"
+                        checked={Boolean(value)}
+                        onChange={(e) => change(e.target.checked)}
+                      />
+                    ) : field.type === "textarea" || field.type === "json" ? (
+                      <textarea
+                        {...accessibility}
+                        required={field.required}
                         value={String(value ?? "")}
                         onChange={(e) => change(e.target.value)}
                       />
-                      {can("media.sign") && (
-                        <input
-                          type="file"
-                          accept="image/*"
-                          disabled={uploading}
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) void uploadImage(field, file);
-                          }}
-                        />
-                      )}
-                    </>
-                  ) : field.type === "select" ? (
-                    <select
-                      {...accessibility}
-                      required={field.required}
-                      value={String(value ?? "")}
-                      onChange={(e) => change(e.target.value)}
-                    >
-                      <option value="">Select</option>
-                      {options(field).map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : field.type === "boolean" ? (
-                    <input
-                      {...accessibility}
-                      type="checkbox"
-                      checked={Boolean(value)}
-                      onChange={(e) => change(e.target.checked)}
-                    />
-                  ) : field.type === "textarea" || field.type === "json" ? (
-                    <textarea
-                      {...accessibility}
-                      required={field.required}
-                      value={String(value ?? "")}
-                      onChange={(e) => change(e.target.value)}
-                    />
-                  ) : (
-                    <input
-                      {...accessibility}
-                      required={field.required}
-                      type={
-                        field.type === "number" || field.type === "price"
-                          ? "number"
-                          : field.type === "datetime"
-                            ? "datetime-local"
-                            : "text"
-                      }
-                      value={String(value ?? "")}
-                      onChange={(e) => change(e.target.value)}
-                    />
-                  )}
-                  {fieldError && <span id={errorId} className="admin-field-error">{fieldError}</span>}
-                </label>
-              );
-            })}
-          <button
-            disabled={busy || uploading}
-            className="
-							hc-button hc-button--primary
-						"
-          >
-            Save
-          </button>
-        </form>
-      </AdminDialog>
+                    ) : (
+                      <input
+                        {...accessibility}
+                        required={field.required}
+                        type={
+                          field.type === "number" || field.type === "price"
+                            ? "number"
+                            : field.type === "datetime"
+                              ? "datetime-local"
+                              : "text"
+                        }
+                        value={String(value ?? "")}
+                        onChange={(e) => change(e.target.value)}
+                      />
+                    )}
+                    {fieldError && <span id={errorId} className="admin-field-error">{fieldError}</span>}
+                  </label>
+                );
+              })}
+            <button
+              disabled={busy || uploading}
+              className="
+  							hc-button hc-button--primary
+  						"
+            >
+              Save
+            </button>
+          </form>
+        </AdminDialog>
+      )}
     </section>
   );
 }
